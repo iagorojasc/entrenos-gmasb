@@ -51,6 +51,20 @@ create table if not exists gmasb.hechos (
   primary key (entreno, jugadora)
 );
 create index if not exists hechos_jugadora on gmasb.hechos (jugadora);
+-- Retos entre jugadoras: la rival acepta y el entrenador decide quién gana.
+create table if not exists gmasb.apuestas (
+  id bigint generated always as identity primary key,
+  reta bigint not null references gmasb.jugadoras on delete cascade,
+  retada bigint not null references gmasb.jugadoras on delete cascade,
+  texto text not null check (length(texto) between 3 and 280),
+  puntos int not null check (puntos between 1 and 50),
+  estado text not null default 'pendiente' check (estado in ('pendiente', 'aceptada', 'resuelta')),
+  ganadora bigint, dia date, creada timestamptz not null default now(),
+  check (reta <> retada), check (ganadora is null or ganadora in (reta, retada)),
+  check ((estado = 'resuelta') = (ganadora is not null and dia is not null))
+);
+create index if not exists apuestas_reta on gmasb.apuestas (reta);
+create index if not exists apuestas_retada on gmasb.apuestas (retada);
 -- Ampliaciones sobre las tablas ya creadas.
 alter table gmasb.jugadoras add column if not exists foto text;
 alter table gmasb.jugadoras add column if not exists avatar text check (avatar ~ '^[0-5]-[0-5]-[0-5]-[0-5]$');
@@ -115,6 +129,7 @@ begin
     'entrenos', (select coalesce(json_agg(e order by num desc), '[]') from gmasb.entrenos e),
     'jugadoras', (select coalesce(json_agg(json_build_object('id', id, 'nombre', nombre, 'foto', foto, 'avatar', avatar) order by clave), '[]') from gmasb.jugadoras),
     'foto', (select foto from gmasb.ajustes),
+    'apuestas', (select coalesce(json_agg(p order by id desc), '[]') from gmasb.apuestas p),
     'hechos', (select coalesce(json_agg(x), '[]') from gmasb.hechos x),
     'retos', (select coalesce(json_agg(r order by hasta desc, id desc), '[]') from gmasb.retos r),
     'reacciones', (select coalesce(json_agg(x), '[]') from gmasb.reacciones x),
@@ -183,6 +198,37 @@ begin
   perform gmasb.exige_equipo(p_codigo);
   if p_hecho then insert into gmasb.hechos (entreno, jugadora) values (p_entreno, p_jugadora) on conflict do nothing;
   else delete from gmasb.hechos where entreno = p_entreno and jugadora = p_jugadora; end if;
+end $$;
+
+create or replace function public.gb_retar(p_codigo text, p_reta bigint, p_retada bigint, p_texto text, p_puntos int) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare r bigint;
+begin
+  perform gmasb.exige_equipo(p_codigo);
+  if length(btrim(coalesce(p_texto, ''))) not between 3 and 280 or p_puntos is null or p_puntos not between 1 and 50 then raise exception 'apuesta'; end if;
+  insert into gmasb.apuestas (reta, retada, texto, puntos) values (p_reta, p_retada, btrim(p_texto), p_puntos) returning id into r;
+  return r;
+end $$;
+-- Mientras está pendiente: la retada acepta o rechaza, y quien reta puede retirarlo.
+create or replace function public.gb_responder(p_codigo text, p_jugadora bigint, p_id bigint, p_acepta boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform gmasb.exige_equipo(p_codigo);
+  if p_acepta then update gmasb.apuestas set estado = 'aceptada' where id = p_id and estado = 'pendiente' and retada = p_jugadora;
+  else delete from gmasb.apuestas where id = p_id and estado = 'pendiente' and p_jugadora in (reta, retada); end if;
+  if not found then raise exception 'reto'; end if;
+end $$;
+create or replace function public.gb_moderar(p_entrenador text, p_id bigint, p_accion text, p_ganadora bigint) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform gmasb.exige_entrenador(p_entrenador);
+  if p_accion = 'aceptar' then update gmasb.apuestas set estado = 'aceptada' where id = p_id and estado = 'pendiente';
+  elsif p_accion = 'gana' then
+    update gmasb.apuestas set estado = 'resuelta', ganadora = p_ganadora, dia = coalesce(dia, gmasb.hoy())
+      where id = p_id and estado <> 'pendiente' and p_ganadora in (reta, retada);
+  elsif p_accion = 'anular' then delete from gmasb.apuestas where id = p_id;
+  else raise exception 'reto'; end if;
+  if not found then raise exception 'reto'; end if;
 end $$;
 
 -- Foto de perfil (p_archivo) o avatar dibujado (p_avatar). Uno sustituye al otro.
@@ -299,7 +345,7 @@ create policy gb_ver_papelera on storage.objects for select to anon using (bucke
 drop policy if exists gb_borrar_papelera on storage.objects;
 create policy gb_borrar_papelera on storage.objects for delete to anon using (bucket_id = 'gmasb' and public.gb_en_papelera(name));
 
-grant execute on function public.gb_cargar, public.gb_entrar, public.gb_subida, public.gb_publicar, public.gb_reaccionar, public.gb_hecho, public.gb_perfil, public.gb_foto_equipo,
+grant execute on function public.gb_cargar, public.gb_entrar, public.gb_subida, public.gb_publicar, public.gb_reaccionar, public.gb_hecho, public.gb_retar, public.gb_responder, public.gb_moderar, public.gb_perfil, public.gb_foto_equipo,
   public.gb_borrar_actividad, public.gb_soy_entrenador, public.gb_guardar_entreno, public.gb_guardar_reto, public.gb_borrar,
   public.gb_puede_subir, public.gb_en_papelera to anon;
 notify pgrst, 'reload schema';
