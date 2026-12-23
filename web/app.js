@@ -12,7 +12,7 @@ if (!mem.get("disp")) mem.set("disp", [...crypto.getRandomValues(new Uint8Array(
 
 const TIPOS = { fuerza: "Fuerza", aerobico: "Aeróbico", tiro: "Tiro", movilidad: "Movilidad", deporte: "Otro deporte" };
 const REAC = { vamos: "¡Vamos!", bestia: "Bestia", triple: "Triple" };
-let codigo = demo ? "demo" : mem.get("codigo"), yo = null, clave = mem.get("clave"), editando = null, filtro = false, tope = 12, periodo = "semana", clase = "puntos", rival = null;
+let codigo = demo ? "demo" : mem.get("codigo"), yo = null, clave = mem.get("clave"), editando = null, filtro = false, tope = 12, topeE = 5, periodo = "semana", clase = "puntos", rival = null;
 let D = { entrenos: [], jugadoras: [], actividades: [], retos: [], reacciones: [] }, C = null;
 
 // ---------- Servidor ----------
@@ -120,7 +120,7 @@ function enviar(form, f) {
     const b = form.querySelector(".pri"), er = form.querySelector(".error"), t = b.textContent;
     if (b.disabled) return;
     b.disabled = true; b.textContent = "Un momento…"; er.textContent = "";
-    try { await f(b); form.closest("dialog")?.close(); } catch (x) { er.textContent = x.message; }
+    try { await f(b); form.closest("dialog")?.close(); } catch (x) { er.textContent = x.message; er.scrollIntoView({ block: "center" }); }
     b.disabled = false; b.textContent = t;
   };
 }
@@ -136,7 +136,7 @@ const abiertos = new Map();
 const VISTAS = {
   heroe() {
     const p = mio(), n = p.puntos(C.lunes);
-    return `<div class="saluda"><h2>Hola, ${esc(yo.nombre.split(" ")[0])}</h2><p>${persecucion()}</p><button class="pri" data-a="subir">Subir entreno</button></div>
+    return `<div class="saluda"><h2>Hola, ${esc(yo.nombre.split(" ")[0])}</h2><p>${persecucion()}</p><div class="fila"><button class="pri" data-a="irEntrenos">Ver entrenos</button><button class="sec" data-a="subir">Subir el mío</button></div></div>
       <dl class="cuenta"><div><dd>${n}</dd><dt>puntos esta semana</dt></div><div><dd>${p.racha}</dd><dt>${p.racha === 1 ? "día" : "días"} de racha</dt></div></dl>`;
   },
   cinta() {
@@ -181,12 +181,12 @@ const VISTAS = {
   entrenos() {
     const h = mio().hechos, n = D.entrenos.filter(e => h.has(e.id)).length, L = D.entrenos.filter(e => !filtro || !h.has(e.id)), prox = [...D.entrenos].reverse().find(e => !h.has(e.id))?.id;
     return `<div class="cab"><h2>Entrenos</h2><div class="fila">${D.entrenos.length ? `<p><b>${n}</b> ${n === 1 ? "hecho" : "hechos"}, <b>${D.entrenos.length - n}</b> sin hacer</p><button class="sec" data-a="filtro">${filtro ? "Ver todos" : "Ver solo los que me faltan"}</button>` : ""}${clave ? `<button class="pri" data-a="nuevo">Añadir entrenamiento</button>` : ""}</div></div>` +
-      (L.map(e => { const si = h.has(e.id); return `<details class="entreno ${si ? "hecho" : ""}" data-e="${+e.id}" ${(abiertos.get(e.id) ?? e.id === prox) ? "open" : ""}>
+      (L.slice(0, topeE).map(e => { const si = h.has(e.id); return `<details class="entreno ${si ? "hecho" : ""}" data-e="${+e.id}" ${(abiertos.get(e.id) ?? e.id === prox) ? "open" : ""}>
         <summary><span class="num">${+e.num}</span><span class="tit"><b>${esc(e.titulo)}</b><small>Entrenamiento ${+e.num}${e.fecha ? " · " + esc(fecha(e.fecha)) : ""}</small></span><span class="estado">${si ? BOLA + "Hecho" : "Sin hacer"}</span></summary>
         <div class="dentro"><p class="detalle">${esc(e.detalle)}</p>${e.archivo ? `<img src="${esc(url(e.archivo))}" loading="lazy" alt="Imagen del entrenamiento ${+e.num}">` : ""}
         <div class="fila"><button class="pri" data-a="subir" data-id="${+e.id}">${si ? "Repetirlo" : "Ya lo he hecho"}</button>
         ${/^https?:\/\//.test(e.enlace) ? `<a class="sec" href="${esc(e.enlace)}" target="_blank" rel="noopener">Ver vídeo o PDF</a>` : ""}
-        ${clave ? `<button class="liso" data-a="editar" data-id="${+e.id}">Editar</button><button class="liso" data-a="borraEntreno" data-id="${+e.id}">Borrar</button>` : ""}</div></div></details>`; }).join("")
+        ${clave ? `<button class="liso" data-a="editar" data-id="${+e.id}">Editar</button><button class="liso" data-a="borraEntreno" data-id="${+e.id}">Borrar</button>` : ""}</div></div></details>`; }).join("") + (L.length > topeE ? `<button class="sec mas" data-a="masEntrenos">Ver los ${L.length - topeE} anteriores</button>` : "")
         || (D.entrenos.length ? vacio("Los tienes todos hechos", "Cuando haya uno nuevo, saldrá aquí.") : vacio("Todavía no hay entrenamientos", clave ? "Añade el primero con el botón de arriba." : "Cuando el entrenador suba el primero, aparecerá aquí.")));
   },
   duelo() {
@@ -232,28 +232,29 @@ const fSub = $("dSubir").querySelector("form"), tipoSel = () => fSub.elements.ti
 const nueva = () => ({ id: Infinity, jugadora: yo.id, entreno: +$("sEntreno").value || null, tipo: tipoSel(), minutos: Math.min(300, +$("sMin").value || 0), metidos: +$("sMet").value || 0, tirados: +$("sTir").value || 0, archivo: $("sArchivo").files[0] ? "x" : null, dia: $("sDia").value });
 function previa() {
   $("sTiros").hidden = tipoSel() !== "tiro"; $("sMet").disabled = $("sTir").disabled = tipoSel() !== "tiro";
-  $("sArchivo").required = !!$("sEntreno").value;
-  $("sArchivoL").textContent = $("sEntreno").value ? "Foto o vídeo (obligatorio en entrenos del equipo)" : `Foto o vídeo (+${PUNTOS.prueba} puntos)`;
+    $("sArchivoL").textContent = $("sEntreno").value ? "Añade tu foto o vídeo" : `Añade foto o vídeo: +${PUNTOS.prueba} puntos`;
   const n = nueva(), c = MOTOR.calcular({ ...D, actividades: [...D.actividades, n] }, PUNTOS);
-  $("sPuntos").textContent = n.minutos >= 5 ? `Sumas ${c.P.get(yo.id).puntos() - mio().puntos()} puntos` : "";
+  $("sPuntos").textContent = n.minutos >= 5 ? `+${c.P.get(yo.id).puntos() - mio().puntos()} puntos` : "";
 }
 function abrirSubir(id) {
-  fSub.reset(); fSub.querySelector(".error").textContent = ""; $("sFoto").hidden = $("sVideo").hidden = true;
+  fSub.reset(); fSub.querySelector(".error").textContent = ""; $("sFoto").hidden = $("sVideo").hidden = true; $("sArchivoL").classList.remove("cambia");
   $("sEntreno").innerHTML = `<option value="">Lo he hecho por mi cuenta</option>` + D.entrenos.map(e => `<option value="${+e.id}" ${e.id === id ? "selected" : ""}>${+e.num}. ${esc(e.titulo)}</option>`).join("");
   $("sDia").innerHTML = ["Hoy", "Ayer", "Anteayer"].map((t, i) => `<option value="${mas(D.hoy, -i)}">${t}</option>`).join("");
   previa(); $("dSubir").showModal();
 }
-fSub.oninput = previa;
+fSub.oninput = e => { if (e.target !== $("sArchivo")) { const t = $("sArchivoL").textContent; previa(); if ($("sArchivo").files[0]) $("sArchivoL").textContent = t; } };
 let uPrevia = null;
 $("sArchivo").onchange = () => {
   const f = $("sArchivo").files[0], v = f?.type.startsWith("video"); if (uPrevia) URL.revokeObjectURL(uPrevia); uPrevia = f ? URL.createObjectURL(f) : null;
   $("sFoto").hidden = !f || v; $("sVideo").hidden = !v; $("sFoto").removeAttribute("src"); $("sVideo").removeAttribute("src");
-  if (f) $(v ? "sVideo" : "sFoto").src = uPrevia; previa();
+  $("sArchivoL").classList.toggle("cambia", !!f);
+  if (f) $(v ? "sVideo" : "sFoto").src = uPrevia + (v ? "#t=0.1" : ""); previa(); if (f) $("sArchivoL").textContent = "Cambiar";
 };
 $("dSubir").addEventListener("close", () => $("sVideo").pause());
 enviar(fSub, async b => {
   const n = nueva(), f = $("sArchivo").files[0], antes = tabla("semana", "puntos"), pAntes = mio().puntos(), pos = l => l.find(x => x.p.id === yo.id).pos;
   if (n.tipo === "tiro" && (n.metidos > n.tirados)) throw Error("No puedes meter más tiros de los que has tirado.");
+  if (n.entreno && !f) throw Error(MENSAJES.prueba);
   let archivo = null;
   if (f) {
     const blob = f.type.startsWith("video") ? await reducirVideo(f, p => b.textContent = `Preparando el vídeo, ${p} %`) : await reducirFoto(f);
@@ -296,7 +297,7 @@ $("sTipos").innerHTML = Object.entries(TIPOS).map(([k, v], i) => `<label><input 
 
 const borrar = (que, t) => id => confirm(t + " No se puede deshacer.") && rpc("gb_borrar", { p_entrenador: clave, p_que: que, p_id: id }).then(limpiar).then(cargar);
 const ACC = {
-  subir: id => abrirSubir(id), nuevo: () => abrirEntreno(), editar: id => abrirEntreno(D.entrenos.find(e => e.id === id)),
+  subir: id => abrirSubir(id), irEntrenos: () => $("entrenos").scrollIntoView(), masEntrenos: () => { topeE = Infinity; pintar("entrenos"); }, nuevo: () => abrirEntreno(), editar: id => abrirEntreno(D.entrenos.find(e => e.id === id)),
   filtro: () => { filtro = !filtro; pintar("entrenos"); }, mas: () => { tope += 12; pintar("muro"); },
   periodo: v => { periodo = v; pintar("ranking"); }, clase: v => { clase = v; pintar("ranking"); },
   reac: async (id, b) => { await rpc("gb_reaccionar", { p_codigo: codigo, p_jugadora: yo.id, p_actividad: id, p_tipo: b.dataset.t }); D = await rpc("gb_cargar", base()); C = MOTOR.calcular(D, PUNTOS); const a = D.actividades.find(x => x.id === id); if (a) b.closest(".reac").innerHTML = reacciones(a); },

@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#5a2791">
+<link rel="manifest" href="manifest.json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Entrenos G+B">
 <link rel="icon" href="escudo.png"><link rel="apple-touch-icon" href="escudo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap" rel="stylesheet">
@@ -23,7 +24,7 @@
 </defs></svg>
 <p id="aviso" hidden>Demostración con datos de ejemplo. Lo que subas aquí se borra al recargar.</p>
 <div class="barra"><a href="#inicio" aria-label="Inicio"><img src="escudo.png" alt="Granada Baloncesto" width="64" height="64"></a>
-  <nav id="tabs" hidden aria-label="Apartados"><a href="#ranking">Ranking</a><a href="#muro">Muro</a><a href="#entrenos">Entrenos</a><a href="#duelo" class="ancho">Cara a cara</a></nav></div>
+  <nav id="tabs" hidden aria-label="Apartados"><a href="#entrenos">Entrenos</a><a href="#muro">Muro</a><a href="#ranking">Ranking</a><a href="#duelo" class="ancho">Cara a cara</a></nav></div>
 <header id="inicio">
   <h1><span class="oculto">Entrenos </span><span id="palabra">G+B</span></h1>
   <div id="rueda" aria-hidden="true"><div class="cae"><svg class="bola" viewBox="0 0 200 200"><use href="#cuerpo" width="200" height="200"/><g id="gira"><use href="#lineas" width="200" height="200"/></g><use href="#luz" width="200" height="200"/></svg></div><i class="sombra"></i></div>
@@ -31,7 +32,7 @@
 </header>
 <main id="main" hidden>
   <div class="cinta" aria-hidden="true"><div id="cinta"></div></div>
-  <section id="ranking"></section><section id="muro"></section><section id="retos"></section><section id="entrenos"></section><section id="duelo"></section>
+  <section id="retos"></section><section id="entrenos"></section><section id="muro"></section><section id="ranking"></section><section id="duelo"></section>
 </main>
 <button id="mas" class="pri" data-a="subir" hidden>Subir</button>
 <footer><p>Granada Baloncesto</p><div><button id="coach" class="liso" hidden>Soy el entrenador</button><button id="salir" class="liso" hidden>Cambiar de nombre</button></div></footer>
@@ -46,15 +47,14 @@
   <h2 id="canTxt"></h2><p id="canSub"></p><button class="pri" data-cerrar>Ver el ranking</button></dialog>
 <dialog id="dSubir" aria-labelledby="tSubir"><form>
   <h2 id="tSubir">¿Qué has hecho?</h2>
+  <label for="sArchivo" class="toma"><span id="sArchivoL">Foto o vídeo</span><img id="sFoto" alt="Vista previa" hidden><video id="sVideo" playsinline muted hidden></video><input id="sArchivo" type="file" accept="image/*,video/*"></label><p class="nota">Los vídeos se recortan a 30 segundos y se suben sin sonido.</p>
   <fieldset><legend>Tipo de entreno</legend><div id="sTipos" class="tipos"></div></fieldset>
   <div class="dos"><div><label for="sMin">Minutos</label><input id="sMin" type="number" inputmode="numeric" min="5" max="300" value="45" required></div><div><label for="sDia">Día</label><select id="sDia"></select></div></div>
   <div class="dos" id="sTiros" hidden><div><label for="sMet">Tiros metidos</label><input id="sMet" type="number" inputmode="numeric" min="0" max="2000"></div><div><label for="sTir">Tiros lanzados</label><input id="sTir" type="number" inputmode="numeric" min="0" max="2000"></div></div>
   <label for="sEntreno">¿Es un entreno del equipo?</label><select id="sEntreno"></select>
-  <label for="sArchivo" id="sArchivoL">Foto o vídeo</label><input id="sArchivo" type="file" accept="image/*,video/*"><p class="nota">Los vídeos se recortan a 30 segundos y se suben sin sonido.</p>
-  <img id="sFoto" alt="Vista previa" hidden><video id="sVideo" controls playsinline muted hidden></video>
   <label for="sTexto">Comentario (opcional)</label><input id="sTexto" maxlength="280" autocomplete="off">
-  <p id="sPuntos" aria-live="polite"></p><p class="error" role="alert"></p>
-  <div class="fila"><button type="button" class="sec" data-cerrar>Cancelar</button><button class="pri">Publicar</button></div>
+  <p class="error" role="alert"></p>
+  <div class="fila pie"><p id="sPuntos" aria-live="polite"></p><button type="button" class="sec" data-cerrar>Cancelar</button><button class="pri">Publicar</button></div>
 </form></dialog>
 
 <dialog id="dReto" aria-labelledby="tReto"><form>
