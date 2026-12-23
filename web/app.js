@@ -156,6 +156,7 @@ const VISTAS = {
       ${clave ? `<button class="liso" data-a="borraJugadora" data-id="${+x.p.id}">Quitar del equipo</button>` : ""}</article>`; };
     return `<div class="cab"><h2>Ranking</h2>${fijo ? "" : chips("periodo", { semana: "Esta semana", temporada: "Temporada" }, periodo)}</div>${chips("clase", CLASES, clase)}
       ${podio.length ? `<ol class="podio">${podio.map((x, i) => `<li class="p${i + 1}"><b>${esc(x.p.nombre)}</b>${i ? "" : BOLA}<div style="--h:${Math.max(.35, x.n / max)}"><strong>${x.pos}</strong><span>${x.n} ${unidad(x.n)}</span></div></li>`).join("")}</ol>` : vacio("Nadie ha sumado todavía", "El primer entreno que subas te pone líder.")}
+      ${podio.length ? `<div class="fila centro"><button class="pri" data-a="compartir">Compartir por WhatsApp</button></div>` : ""}
       ${L.map(fila).join("")}
       ${C.mvps.length ? `<h3 class="sub">MVP de cada semana</h3><ul class="mvps">${C.mvps.slice(0, 8).map(m => `<li>${BOLA}<div><b>${m.nombres.map(esc).join(" y ")}</b><span>Semana del ${new Date(m.lunes + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long" })}, ${m.puntos} puntos</span></div></li>`).join("")}</ul>` : ""}
       <details class="reglas"><summary>Cómo se suman puntos</summary><ul><li>${R.actividad} puntos por entreno, más ${R.cada5min} por cada 5 minutos, hasta ${R.maxMinutos} minutos.</li><li>${R.prueba} más si lleva foto o vídeo.</li><li>${R.entreno} más la primera vez que haces cada entreno del equipo.</li><li>${R.racha} más por día desde el tercero de racha. Un día de descanso no la rompe; dos, sí.</li><li>Los puntos de cada reto que completes.</li><li>Puntúan ${R.maxAlDia} entrenos al día como máximo. Descansar también es entrenar.</li></ul></details>`;
@@ -299,7 +300,16 @@ $("rTipo").innerHTML = `<option value="">Cualquiera</option>` + Object.entries(T
 $("sTipos").innerHTML = Object.entries(TIPOS).map(([k, v], i) => `<label><input type="radio" name="tipo" value="${k}" ${i ? "" : "checked"}><span>${v}</span></label>`).join("");
 
 const borrar = (que, t) => id => confirm(t + " No se puede deshacer.") && rpc("gb_borrar", { p_entrenador: clave, p_que: que, p_id: id }).then(limpiar).then(cargar);
+function textoRanking() {
+  const L = tabla().filter(x => x.n).slice(0, 5), t = clase === "racha" || clase === "equipo" ? CLASES[clase] : `${CLASES[clase]}, ${periodo === "semana" ? "esta semana" : "temporada"}`;
+  return `Ranking G+B (${t})\n` + L.map(x => `${x.pos}. ${x.p.nombre}: ${x.n} ${unidad(x.n)}`).join("\n") + `\n\n¿Quién la alcanza? ${location.href}`;
+}
 const ACC = {
+  compartir: async () => {
+    const text = textoRanking();
+    if (navigator.share) { try { await navigator.share({ text }); } catch (e) { if (e.name !== "AbortError") throw Error("No se ha podido compartir."); } }
+    else open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+  },
   subir: id => abrirSubir(id), irEntrenos: () => $("entrenos").scrollIntoView(), masEntrenos: () => { topeE = Infinity; pintar("entrenos"); }, nuevo: () => abrirEntreno(), editar: id => abrirEntreno(D.entrenos.find(e => e.id === id)),
   filtro: () => { filtro = !filtro; pintar("entrenos"); }, mas: () => { tope += 12; pintar("muro"); },
   periodo: v => { periodo = v; pintar("ranking"); }, clase: v => { clase = v; pintar("ranking"); },

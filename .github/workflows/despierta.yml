@@ -1,0 +1,19 @@
+# Consulta la base de datos dos veces al día para que Supabase no pause el proyecto por falta de uso.
+# Si falla, GitHub avisa por correo.
+name: Mantener despierta la base de datos
+on:
+  schedule:
+    - cron: "17 6,18 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  consulta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          c=$(curl -fsS https://iagorojasc.github.io/entrenos-gmasb/config.js)
+          url=$(grep -oE 'https://[a-z0-9]+\.supabase\.co' <<< "$c" | head -1)
+          key=$(grep -oE 'sb_publishable_[A-Za-z0-9_-]+' <<< "$c" | head -1)
+          r=$(curl -fsS --retry 5 --retry-delay 15 --retry-all-errors -X POST "$url/rest/v1/rpc/gb_soy_entrenador" -H "apikey: $key" -H "Content-Type: application/json" -d '{"p_entrenador":"despierta"}')
+          echo "Respuesta: $r"; test "$r" = "false"
