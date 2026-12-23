@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Entrenos G+B</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#5a2791">
+<link rel="icon" href="escudo.png"><link rel="apple-touch-icon" href="escudo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <radialGradient id="gB" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#ffb338"/><stop offset=".5" stop-color="#f58a0b"/><stop offset="1" stop-color="#c95505"/></radialGradient>
+  <radialGradient id="gS" cx=".36" cy=".3" r=".78"><stop offset=".55" stop-color="#3a0d00" stop-opacity="0"/><stop offset="1" stop-color="#3a0d00" stop-opacity=".5"/></radialGradient>
+  <pattern id="pG" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="2.5" cy="2.5" r="1" fill="#8f3a00" opacity=".32"/></pattern>
+  <symbol id="cuerpo" viewBox="-100 -100 200 200"><circle r="99" fill="url(#gB)"/></symbol>
+  <symbol id="lineas" viewBox="-100 -100 200 200"><circle r="98" fill="url(#pG)"/><g fill="none" stroke="#260f3f" stroke-width="5.5"><path d="M-99 0H99M0-99V99M-70-70Q-12 0-70 70M70-70Q12 0 70 70"/></g></symbol>
+  <symbol id="luz" viewBox="-100 -100 200 200"><circle r="99.5" fill="url(#gS)"/><ellipse cx="-38" cy="-52" rx="26" ry="13" fill="#fff" opacity=".28" transform="rotate(-38 -38 -52)"/></symbol>
+</defs></svg>
+<p id="aviso" hidden>Demostración con datos de ejemplo. Lo que subas aquí se borra al recargar.</p>
+<div class="barra"><a href="#inicio" aria-label="Inicio"><img src="escudo.png" alt="Granada Baloncesto" width="64" height="64"></a>
+  <nav id="tabs" hidden aria-label="Apartados"><a href="#entrenos">Entrenos</a><a href="#muro">Muro</a><a href="#marcador">Marcador</a></nav></div>
+<header id="inicio">
+  <h1><span class="oculto">Entrenos </span><span id="palabra">G+B</span></h1>
+  <div id="rueda" aria-hidden="true"><div class="cae"><svg class="bola" viewBox="0 0 200 200"><use href="#cuerpo" width="200" height="200"/><g id="gira"><use href="#lineas" width="200" height="200"/></g><use href="#luz" width="200" height="200"/></svg></div><i class="sombra"></i></div>
+  <div id="heroe"></div>
+</header>
+<main id="main" hidden>
+  <div class="cinta" aria-hidden="true"><div id="cinta"></div></div>
+  <section id="entrenos"></section><section id="muro"></section><section id="marcador"></section>
+</main>
+<footer><p>Granada Baloncesto</p><div><button id="coach" class="liso" hidden>Soy el entrenador</button><button id="salir" class="liso" hidden>Cambiar de nombre</button></div></footer>
+
+<dialog id="dVer" aria-label="Foto ampliada"><button class="sec" data-cerrar>Cerrar</button><img id="vImg" alt=""><p id="vTexto"></p></dialog>
+<dialog id="dCanasta" aria-labelledby="canTxt"><svg viewBox="0 0 400 420" aria-hidden="true">
+  <rect x="70" y="20" width="260" height="170" rx="10" fill="#fff"/><rect x="82" y="32" width="236" height="146" rx="4" fill="none" stroke="#5a2791" stroke-width="7"/><rect x="152" y="88" width="96" height="74" fill="none" stroke="#5a2791" stroke-width="7"/>
+  <path d="M135 196a65 13 0 0 1 130 0" fill="none" stroke="#b34700" stroke-width="9"/>
+  <g class="tiro"><svg x="150" y="-110" width="100" height="100" viewBox="0 0 200 200"><use href="#cuerpo" width="200" height="200"/><use href="#lineas" width="200" height="200"/><use href="#luz" width="200" height="200"/></svg></g>
+  <g class="red" fill="none" stroke="#fff" stroke-width="4"><path d="M137 198L160 320M168 206L182 324M200 209V325M232 206L218 324M263 198L240 320M137 198L182 250L168 206M168 206L200 255L232 206M232 206L218 250L263 198M146 245L182 250L160 320L200 290L240 320L218 250L254 245M182 250L200 290L218 250M160 320Q200 332 240 320"/></g>
+  <path d="M135 196a65 13 0 0 0 130 0" fill="none" stroke="#ff8a00" stroke-width="10"/></svg>
+  <h2 id="canTxt"></h2><p id="canSub"></p><button class="pri" data-cerrar>Ver el muro</button></dialog>
+<dialog id="dFoto" aria-labelledby="tFoto"><form>
+  <h2 id="tFoto">Subir foto</h2>
+  <label for="fEntreno">Entrenamiento</label><select id="fEntreno" required></select>
+  <label for="fFoto">Tu foto entrenando</label><input id="fFoto" type="file" accept="image/*" required>
+  <img id="fPrevia" alt="Vista previa" hidden>
+  <label for="fTexto">Comentario (opcional)</label><input id="fTexto" maxlength="280" autocomplete="off">
+  <p class="error" role="alert"></p>
+  <div class="fila"><button type="button" class="sec" data-cerrar>Cancelar</button><button class="pri">Publicar</button></div>
+</form></dialog>
+
+<dialog id="dEntreno" aria-labelledby="tEntreno"><form>
+  <h2 id="tEntreno">Nuevo entrenamiento</h2>
+  <label for="eTitulo">Título</label><input id="eTitulo" maxlength="120" required autocomplete="off">
+  <label for="eFecha">Fecha (opcional)</label><input id="eFecha" type="date">
+  <label for="eDetalle">Qué hay que hacer</label><textarea id="eDetalle" rows="8" maxlength="8000"></textarea>
+  <label for="eEnlace">Enlace a vídeo o PDF (opcional)</label><input id="eEnlace" type="url" pattern="https?://.*" placeholder="https://">
+  <label for="eImagen">Imagen (opcional)</label><input id="eImagen" type="file" accept="image/*">
+  <label class="check" id="eQuitarL" hidden><input id="eQuitar" type="checkbox"> Quitar la imagen actual</label>
+  <p class="error" role="alert"></p>
+  <div class="fila"><button type="button" class="sec" data-cerrar>Cancelar</button><button class="pri">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dCoach" aria-labelledby="tCoach"><form>
+  <h2 id="tCoach">Modo entrenador</h2>
+  <label for="cClave">Clave del entrenador</label><input id="cClave" type="password" required autocomplete="current-password">
+  <p class="error" role="alert"></p>
+  <div class="fila"><button type="button" class="sec" data-cerrar>Cancelar</button><button class="pri">Entrar</button></div>
+</form></dialog>
+<script src="config.js"></script><script src="demo.js"></script><script src="app.js"></script>
+</body>
+</html>
