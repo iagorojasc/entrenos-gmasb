@@ -79,6 +79,15 @@ alter table gmasb.reacciones drop constraint if exists reacciones_tipo_check;
 alter table gmasb.reacciones add constraint reacciones_tipo_check check (tipo in ('gusta', 'vamos', 'bestia', 'triple'));
 alter table gmasb.reacciones drop constraint if exists reacciones_pkey;
 alter table gmasb.reacciones add constraint reacciones_pkey primary key (actividad, jugadora, tipo);
+create table if not exists gmasb.comentarios (
+  id bigint generated always as identity primary key,
+  actividad bigint not null references gmasb.actividades on delete cascade,
+  jugadora bigint not null references gmasb.jugadoras on delete cascade,
+  texto text not null check (length(texto) between 1 and 500),
+  dispositivo text not null, creada timestamptz not null default now()
+);
+create index if not exists comentarios_actividad on gmasb.comentarios (actividad);
+create index if not exists comentarios_jugadora on gmasb.comentarios (jugadora);
 -- Permisos de subida (duran una hora) y archivos pendientes de borrar del almacén.
 create table if not exists gmasb.subidas (archivo text primary key, dispositivo text not null, creada timestamptz not null default now());
 create table if not exists gmasb.papelera (archivo text primary key);
@@ -135,6 +144,8 @@ begin
     'hechos', (select coalesce(json_agg(x), '[]') from gmasb.hechos x),
     'retos', (select coalesce(json_agg(r order by hasta desc, id desc), '[]') from gmasb.retos r),
     'reacciones', (select coalesce(json_agg(x), '[]') from gmasb.reacciones x),
+    'comentarios', (select coalesce(json_agg(json_build_object('id', id, 'actividad', actividad, 'jugadora', jugadora, 'texto', texto,
+       'creada', creada, 'mia', dispositivo = gmasb.h(p_dispositivo)) order by id), '[]') from gmasb.comentarios),
     'actividades', (select coalesce(json_agg(json_build_object('id', id, 'jugadora', jugadora, 'entreno', entreno, 'tipo', tipo,
        'minutos', minutos, 'metidos', metidos, 'tirados', tirados, 'texto', texto, 'archivo', archivo, 'medio', medio, 'bytes', bytes,
        'dia', dia, 'creada', creada, 'mia', dispositivo = gmasb.h(p_dispositivo)) order by id desc), '[]') from gmasb.actividades));
@@ -193,6 +204,25 @@ begin
     if p_tipo <> 'gusta' then delete from gmasb.reacciones where actividad = p_actividad and jugadora = p_jugadora and tipo <> 'gusta'; end if;
     insert into gmasb.reacciones (actividad, jugadora, tipo) values (p_actividad, p_jugadora, p_tipo) on conflict do nothing;
   end if;
+end $$;
+
+create or replace function public.gb_comentar(p_codigo text, p_dispositivo text, p_jugadora bigint, p_actividad bigint, p_texto text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare r bigint; t text := btrim(coalesce(p_texto, ''), E' \n\r\t');
+begin
+  perform gmasb.exige_equipo(p_codigo);
+  if length(coalesce(p_dispositivo, '')) < 16 then raise exception 'dispositivo'; end if;
+  if length(t) not between 1 and 500 then raise exception 'comentario'; end if;
+  if not exists (select 1 from gmasb.actividades where id = p_actividad) then raise exception 'borrado'; end if;
+  insert into gmasb.comentarios (actividad, jugadora, texto, dispositivo) values (p_actividad, p_jugadora, t, gmasb.h(p_dispositivo)) returning id into r;
+  return r;
+end $$;
+create or replace function public.gb_borrar_comentario(p_codigo text, p_dispositivo text, p_entrenador text, p_id bigint) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform gmasb.exige_equipo(p_codigo);
+  delete from gmasb.comentarios where id = p_id and (dispositivo = gmasb.h(p_dispositivo) or gmasb.es_entrenador(p_entrenador));
+  if not found then raise exception 'permiso'; end if;
 end $$;
 
 create or replace function public.gb_hecho(p_codigo text, p_jugadora bigint, p_entreno bigint, p_hecho boolean) returns void
@@ -355,7 +385,7 @@ create policy gb_ver_papelera on storage.objects for select to anon using (bucke
 drop policy if exists gb_borrar_papelera on storage.objects;
 create policy gb_borrar_papelera on storage.objects for delete to anon using (bucket_id = 'gmasb' and public.gb_en_papelera(name));
 
-grant execute on function public.gb_cargar, public.gb_entrar, public.gb_subida, public.gb_publicar, public.gb_reaccionar, public.gb_hecho, public.gb_retar, public.gb_responder, public.gb_moderar, public.gb_perfil, public.gb_foto_equipo,
+grant execute on function public.gb_cargar, public.gb_entrar, public.gb_subida, public.gb_publicar, public.gb_reaccionar, public.gb_comentar, public.gb_borrar_comentario, public.gb_hecho, public.gb_retar, public.gb_responder, public.gb_moderar, public.gb_perfil, public.gb_foto_equipo,
   public.gb_borrar_actividad, public.gb_soy_entrenador, public.gb_carga, public.gb_guardar_entreno, public.gb_guardar_reto, public.gb_borrar,
   public.gb_puede_subir, public.gb_en_papelera to anon;
 notify pgrst, 'reload schema';
