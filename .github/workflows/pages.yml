@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Cada versión pide sus propios archivos y no los que el móvil tenga guardados.
+      - run: sed -i -E "s/\"(estilo\.css|(config|puntos|demo|app)\.js)\"/\"\1?v=${GITHUB_SHA::8}\"/g" web/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web
