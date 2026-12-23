@@ -24,15 +24,15 @@
 </defs></svg>
 <p id="aviso" hidden>Demostración con datos de ejemplo. Lo que subas aquí se borra al recargar.</p>
 <div class="barra"><a href="#inicio" aria-label="Inicio"><img src="escudo.png" alt="Granada Baloncesto" width="64" height="64"></a>
-  <nav id="tabs" hidden aria-label="Apartados"><a href="#entrenos">Entrenos</a><a href="#muro">Muro</a><a href="#ranking">Ranking</a><a href="#duelo" class="ancho">Cara a cara</a></nav></div>
+  <nav id="tabs" hidden aria-label="Apartados"><a href="#entrenos">Entrenos</a><a href="#muro">Muro</a><a href="#retos">Retos</a><a href="#ranking">Ranking</a><a href="#duelo" class="ancho">Cara a cara</a></nav></div>
 <header id="inicio">
   <h1><span class="oculto">Entrenos </span><span id="palabra">G+B</span></h1>
-  <div id="rueda" aria-hidden="true"><div class="cae"><svg class="bola" viewBox="0 0 200 200"><use href="#cuerpo" width="200" height="200"/><g id="gira"><use href="#lineas" width="200" height="200"/></g><use href="#luz" width="200" height="200"/></svg></div><i class="sombra"></i></div>
+  <div id="rueda" aria-hidden="true"><div class="cae"><svg class="bola" viewBox="0 0 200 200"><use href="#cuerpo" width="200" height="200"/><g id="gira"><use href="#lineas" width="200" height="200"/></g><use href="#luz" width="200" height="200"/></svg></div><i class="sombra"></i><svg id="gorro" viewBox="0 0 220 150" hidden><path d="M36 112Q48 18 128 14Q186 14 196 78Q168 52 152 58Q176 84 184 112Z" fill="#d8202f"/><path d="M152 58Q168 52 196 78Q184 40 150 34Q160 44 152 58Z" fill="#a51220"/><rect x="18" y="100" width="184" height="36" rx="18" fill="#fff"/><path d="M34 128H186" stroke="#d9d0e6" stroke-width="5" stroke-linecap="round"/><circle cx="198" cy="86" r="18" fill="#fff"/><circle cx="203" cy="91" r="11" fill="#e9e2f2"/></svg></div>
   <div id="heroe"></div>
 </header>
 <main id="main" hidden>
   <div class="cinta" aria-hidden="true"><div id="cinta"></div></div>
-  <section id="retos"></section><section id="entrenos"></section><section id="muro"></section><section id="ranking"></section><section id="duelo"></section>
+  <section id="entrenos"></section><div id="equipo" hidden></div><section id="muro"></section><section id="retos"></section><section id="ranking"></section><section id="duelo"></section>
 </main>
 <button id="mas" class="pri" data-a="subir" hidden>Subir</button>
 <footer><p>Granada Baloncesto</p><div><button id="coach" class="liso" hidden>Soy el entrenador</button><button id="salir" class="liso" hidden>Cambiar de nombre</button></div></footer>
@@ -48,13 +48,31 @@
 <dialog id="dSubir" aria-labelledby="tSubir"><form>
   <h2 id="tSubir">¿Qué has hecho?</h2>
   <label for="sArchivo" class="toma"><span id="sArchivoL">Foto o vídeo</span><img id="sFoto" alt="Vista previa" hidden><video id="sVideo" playsinline muted hidden></video><input id="sArchivo" type="file" accept="image/*,video/*"></label><p class="nota">Los vídeos se recortan a 30 segundos y se suben sin sonido.</p>
+  <label for="sTexto">Descripción (opcional)</label><textarea id="sTexto" rows="3" maxlength="1000" placeholder="Qué has hecho, cómo ha ido…"></textarea>
   <fieldset><legend>Tipo de entreno</legend><div id="sTipos" class="tipos"></div></fieldset>
   <div class="dos"><div><label for="sMin">Minutos</label><input id="sMin" type="number" inputmode="numeric" min="5" max="300" value="45" required></div><div><label for="sDia">Día</label><select id="sDia"></select></div></div>
   <div class="dos" id="sTiros" hidden><div><label for="sMet">Tiros metidos</label><input id="sMet" type="number" inputmode="numeric" min="0" max="2000"></div><div><label for="sTir">Tiros lanzados</label><input id="sTir" type="number" inputmode="numeric" min="0" max="2000"></div></div>
   <label for="sEntreno">¿Es un entreno del equipo?</label><select id="sEntreno"></select>
-  <label for="sTexto">Comentario (opcional)</label><input id="sTexto" maxlength="280" autocomplete="off">
   <p class="error" role="alert"></p>
   <div class="fila pie"><p id="sPuntos" aria-live="polite"></p><button type="button" class="sec" data-cerrar>Cancelar</button><button class="pri">Publicar</button></div>
+</form></dialog>
+
+<dialog id="dPerfil" aria-labelledby="tPerfil"><form>
+  <h2 id="tPerfil">Tu foto</h2>
+  <div class="yo"><img id="pCara" alt="Así te verán" width="132" height="132"><div><label class="pri fichero" for="pFoto">Poner mi foto<input id="pFoto" type="file" accept="image/*"></label><button type="button" class="sec" id="pAzar">Avatar al azar</button></div></div>
+  <div id="pPartes"></div>
+  <p class="error" role="alert"></p>
+  <div class="fila pie"><button type="button" class="sec" data-cerrar>Ahora no</button><button class="pri">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dApuesta" aria-labelledby="tApuesta"><form>
+  <h2 id="tApuesta">Retar a alguien</h2>
+  <label for="aRival">¿A quién?</label><select id="aRival" required></select>
+  <label for="aTexto">¿Qué os apostáis?</label><textarea id="aTexto" rows="3" minlength="3" maxlength="280" required placeholder="Quién mete más triples de 50 antes del domingo"></textarea>
+  <label for="aPuntos">Puntos en juego (de 1 a 50)</label><input id="aPuntos" type="number" inputmode="numeric" min="1" max="50" value="20" required>
+  <p class="nota">Si acepta, lo verá todo el equipo. Iago decide quién gana: la ganadora suma esos puntos y la otra los pierde.</p>
+  <p class="error" role="alert"></p>
+  <div class="fila"><button type="button" class="sec" data-cerrar>Cancelar</button><button class="pri">Lanzar el reto</button></div>
 </form></dialog>
 
 <dialog id="dReto" aria-labelledby="tReto"><form>
@@ -71,7 +89,7 @@
   <h2 id="tEntreno">Nuevo entrenamiento</h2>
   <label for="eTitulo">Título</label><input id="eTitulo" maxlength="120" required autocomplete="off">
   <label for="eFecha">Fecha (opcional)</label><input id="eFecha" type="date">
-  <label for="eDetalle">Qué hay que hacer</label><textarea id="eDetalle" rows="8" maxlength="8000"></textarea>
+  <label for="eDetalle">Qué hay que hacer</label><p class="nota">Para que un ejercicio salga como ficha: A | Sentadilla | 4 × 12 | RIR 2 | Baja en 3 segundos</p><textarea id="eDetalle" rows="8" maxlength="8000"></textarea>
   <label for="eEnlace">Enlace a vídeo o PDF (opcional)</label><input id="eEnlace" type="url" pattern="https?://.*" placeholder="https://">
   <label for="eImagen">Imagen (opcional)</label><input id="eImagen" type="file" accept="image/*">
   <label class="check" id="eQuitarL" hidden><input id="eQuitar" type="checkbox"> Quitar la imagen actual</label>
@@ -85,6 +103,6 @@
   <p class="error" role="alert"></p>
   <div class="fila"><button type="button" class="sec" data-cerrar>Cancelar</button><button class="pri">Entrar</button></div>
 </form></dialog>
-<script src="config.js"></script><script src="puntos.js"></script><script src="demo.js"></script><script src="app.js"></script>
+<script src="config.js"></script><script src="puntos.js"></script><script src="cara.js"></script><script src="demo.js"></script><script src="app.js"></script>
 </body>
 </html>

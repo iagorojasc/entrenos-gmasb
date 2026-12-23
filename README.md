@@ -4,6 +4,7 @@ El Strava del equipo: cada jugadora entra con su nombre, sube lo que ha entrenad
 
 - `web/`: la web (HTML, CSS y JS, sin compilación). Se publica sola en GitHub Pages con cada push a `main`.
 - `web/config.js`: conexión y reglas de puntos.
+- `web/cara.js`: avatares y dibujo del camino.
 - `web/puntos.js`: cálculo de puntos, rachas, retos, MVP y medallas.
 - `supabase/schema.sql`: base de datos y almacén. Las fotos y los vídeos se guardan ahí, nunca en este repositorio.
 

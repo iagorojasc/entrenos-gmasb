@@ -7,7 +7,7 @@ window.PUNTOS = {
   cada5min: 1,        // por cada 5 minutos...
   maxMinutos: 60,     // ...hasta este tope por entreno
   prueba: 5,          // si lleva foto o vídeo
-  entreno: 15,        // extra la primera vez que haces un entreno del equipo
+  doble: 2,           // los entrenos del equipo y la pista presencial valen el doble
   racha: 3,           // extra por cada día activo a partir del tercero seguido
   maxAlDia: 2         // entrenos por día que puntúan (los del equipo siempre puntúan)
 };

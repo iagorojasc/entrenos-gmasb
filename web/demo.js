@@ -10,28 +10,35 @@ window.DEMO = (() => {
       { id: 3, num: 3, titulo: "Movilidad de cadera", fecha: mas(hoy, -1), detalle: "2 vueltas:\n90/90, 8 por lado\nZancada con rotación, 6 por lado\nSentadilla profunda mantenida, 40 s", enlace: "", archivo: null },
       { id: 2, num: 2, titulo: "Fuerza de tren superior", fecha: mas(hoy, -4), detalle: "3 series:\nFlexiones, 10\nRemo con goma, 12\nPlancha, 30 s", enlace: "", archivo: null },
       { id: 1, num: 1, titulo: "Fuerza de tren inferior", fecha: mas(hoy, -7), detalle: "3 series:\nSentadilla, 10\nPuente de glúteo, 12\nGemelo a una pierna, 12 por lado", enlace: "", archivo: null }],
-    jugadoras: ["Uno", "Dos", "Tres", "Cuatro", "Cinco"].map((n, i) => ({ id: i + 1, nombre: "Jugadora " + n })),
-    retos: [{ id: 1, titulo: "100 canastas esta semana", tipo: "tiro", medida: "canastas", meta: 100, desde: mas(hoy, -((new Date(hoy + "T12:00Z").getUTCDay() + 6) % 7)), puntos: 30 }],
-    reacciones: [], actividades: []
+    jugadoras: ["Uno", "Dos", "Tres", "Cuatro", "Cinco"].map((n, i) => ({ id: i + 1, nombre: "Jugadora " + n, foto: null, avatar: [null, "1-3-1-4", "4-0-4-3", "0-1-2-2", "3-4-0-5"][i] })),
+    retos: [{ id: 1, titulo: "100 canastas esta semana", tipo: "tiro", medida: "canastas", meta: 100, desde: mas(hoy, -((new Date(hoy + "T12:00Z").getUTCDay() + 4) % 7)), puntos: 30 }],
+    reacciones: [], actividades: [], hechos: [{ entreno: 3, jugadora: 2 }, { entreno: 3, jugadora: 4 }], apuestas: [{ id: 1, reta: 3, retada: 5, texto: "Quién mete más triples de 50", puntos: 20, estado: "aceptada", ganadora: null, dia: null }], foto: null
   };
   D.retos[0].hasta = mas(D.retos[0].desde, 6);
   for (let d = 24; d >= 0; d--) for (const j of D.jugadoras) {
     if (az(10) > 7 - j.id) continue;
-    const tipo = ["fuerza", "aerobico", "tiro", "movilidad", "deporte"][az(5)], ti = 40 + az(80), id = ++sig, foto = az(3) > 0;
+    const tipo = ["fuerza", "aerobico", "tiro", "movilidad", "deporte", "pista"][az(6)], ti = 40 + az(80), id = ++sig, foto = az(3) > 0;
     if (foto) archivos.set(id + ".jpg", dibujo(id));
     D.actividades.unshift({ id, jugadora: j.id, entreno: foto && d < 7 && az(2) ? 1 + az(3) : null, tipo, minutos: 20 + az(9) * 5, metidos: tipo === "tiro" ? Math.round(ti * (.4 + az(30) / 100)) : null, tirados: tipo === "tiro" ? ti : null,
       texto: ["", "", "Buenas sensaciones", "Costó, pero hecho"][az(4)], archivo: foto ? id + ".jpg" : null, medio: foto ? "foto" : null, bytes: 200000, dia: mas(hoy, -d), creada: mas(hoy, -d) + "T18:00:00Z", mia: false });
-    if (az(2)) D.reacciones.push({ actividad: id, jugadora: 1 + az(5), tipo: ["vamos", "bestia", "triple"][az(3)] });
+    if (az(2)) D.reacciones.push({ actividad: id, jugadora: 1 + az(5), tipo: ["gusta", "vamos", "bestia", "triple"][az(4)] });
   }
   const norm = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const quita = (k, f) => { const q = D[k].filter(f); D[k] = D[k].filter(x => !f(x)); return q.map(x => x.archivo).filter(Boolean); };
   const api = {
     gb_cargar: () => D,
-    gb_entrar: p => { const n = p.p_nombre.trim().replace(/\s+/g, " "); let j = D.jugadoras.find(x => norm(x.nombre) === norm(n)); if (!j) D.jugadoras.push(j = { id: ++sig, nombre: n }); return j; },
+    gb_entrar: p => { const n = p.p_nombre.trim().replace(/\s+/g, " "); let j = D.jugadoras.find(x => norm(x.nombre) === norm(n)); if (!j) D.jugadoras.push(j = { id: ++sig, nombre: n, foto: null, avatar: null }); return j; },
     gb_subida: p => ++sig + "." + p.p_ext,
     gb_publicar: p => { const o = { id: ++sig, mia: true, creada: new Date().toISOString(), bytes: 0, medio: p.p_archivo ? /jpg$/.test(p.p_archivo) ? "foto" : "video" : null };
       for (const k of ["jugadora", "entreno", "tipo", "minutos", "metidos", "tirados", "texto", "dia", "archivo"]) o[k] = p["p_" + k]; D.actividades.unshift(o); return o.id; },
-    gb_reaccionar: p => { const v = D.reacciones.find(r => r.actividad === p.p_actividad && r.jugadora === p.p_jugadora); D.reacciones = D.reacciones.filter(r => r !== v); if (v?.tipo !== p.p_tipo) D.reacciones.push({ actividad: p.p_actividad, jugadora: p.p_jugadora, tipo: p.p_tipo }); },
+    gb_reaccionar: p => { const es = r => r.actividad === p.p_actividad && r.jugadora === p.p_jugadora, v = D.reacciones.some(r => es(r) && r.tipo === p.p_tipo);
+      D.reacciones = D.reacciones.filter(r => !es(r) || (v ? r.tipo !== p.p_tipo : p.p_tipo === "gusta" || r.tipo === "gusta")); if (!v) D.reacciones.push({ actividad: p.p_actividad, jugadora: p.p_jugadora, tipo: p.p_tipo }); },
+    gb_retar: p => { D.apuestas.unshift({ id: ++sig, reta: p.p_reta, retada: p.p_retada, texto: p.p_texto, puntos: p.p_puntos, estado: "pendiente", ganadora: null, dia: null }); return sig; },
+    gb_responder: p => { if (p.p_acepta) D.apuestas.find(x => x.id === p.p_id).estado = "aceptada"; else D.apuestas = D.apuestas.filter(x => x.id !== p.p_id); },
+    gb_moderar: p => { const x = D.apuestas.find(x => x.id === p.p_id); if (p.p_accion === "anular") D.apuestas = D.apuestas.filter(y => y !== x); else if (p.p_accion === "aceptar") x.estado = "aceptada"; else Object.assign(x, { estado: "resuelta", ganadora: p.p_ganadora, dia: hoy }); },
+    gb_hecho: p => { D.hechos = D.hechos.filter(x => x.entreno !== p.p_entreno || x.jugadora !== p.p_jugadora); if (p.p_hecho) D.hechos.push({ entreno: p.p_entreno, jugadora: p.p_jugadora }); },
+    gb_perfil: p => { Object.assign(D.jugadoras.find(j => j.id === p.p_jugadora), { foto: p.p_archivo, avatar: p.p_avatar }); return []; },
+    gb_foto_equipo: p => { D.foto = p.p_archivo; return []; },
     gb_borrar_actividad: p => quita("actividades", a => a.id === p.p_id),
     gb_soy_entrenador: () => true,
     gb_guardar_entreno: p => { let e = D.entrenos.find(x => x.id === p.p_id); if (!e) D.entrenos.unshift(e = { id: ++sig, num: Math.max(0, ...D.entrenos.map(x => x.num)) + 1, archivo: null });
