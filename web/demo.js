@@ -12,7 +12,7 @@ window.DEMO = (() => {
       { id: 1, num: 1, titulo: "Fuerza de tren inferior", fecha: mas(hoy, -7), detalle: "3 series:\nSentadilla, 10\nPuente de glúteo, 12\nGemelo a una pierna, 12 por lado", enlace: "", archivo: null }],
     jugadoras: ["Uno", "Dos", "Tres", "Cuatro", "Cinco"].map((n, i) => ({ id: i + 1, nombre: "Jugadora " + n, foto: null, avatar: [null, "1-3-1-4", "4-0-4-3", "0-1-2-2", "3-4-0-5"][i] })),
     retos: [{ id: 1, titulo: "100 canastas esta semana", tipo: "tiro", medida: "canastas", meta: 100, desde: mas(hoy, -((new Date(hoy + "T12:00Z").getUTCDay() + 4) % 7)), puntos: 30 }],
-    reacciones: [], actividades: [], hechos: [{ entreno: 3, jugadora: 2 }, { entreno: 3, jugadora: 4 }], apuestas: [{ id: 1, reta: 3, retada: 5, texto: "Quién mete más triples de 50", puntos: 20, estado: "aceptada", ganadora: null, dia: null }], foto: null
+    reacciones: [], comentarios: [], actividades: [], hechos: [{ entreno: 3, jugadora: 2 }, { entreno: 3, jugadora: 4 }], apuestas: [{ id: 1, reta: 3, retada: 5, texto: "Quién mete más triples de 50", puntos: 20, estado: "aceptada", ganadora: null, dia: null }], foto: null
   };
   D.retos[0].hasta = mas(D.retos[0].desde, 6);
   for (let d = 24; d >= 0; d--) for (const j of D.jugadoras) {
@@ -23,6 +23,7 @@ window.DEMO = (() => {
       texto: ["", "", "Buenas sensaciones", "Costó, pero hecho"][az(4)], archivo: foto ? id + ".jpg" : null, medio: foto ? "foto" : null, bytes: 200000, dia: mas(hoy, -d), creada: mas(hoy, -d) + "T18:00:00Z", mia: false });
     if (az(2)) D.reacciones.push({ actividad: id, jugadora: 1 + az(5), tipo: ["gusta", "vamos", "bestia", "triple"][az(4)] });
   }
+  D.comentarios = [[0, 2, "¡Qué máquina!"], [0, 4, "Mañana voy contigo"], [2, 1, "Eso cuenta doble, ¿no?"]].map(([i, j, texto]) => ({ id: ++sig, actividad: D.actividades[i].id, jugadora: j, texto, creada: hoy + "T18:30:00Z", mia: false }));
   const RPE = Object.fromEntries(D.actividades.filter(() => az(8)).map(a => [a.id, 3 + az(7)]));
   const norm = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const quita = (k, f) => { const q = D[k].filter(f); D[k] = D[k].filter(x => !f(x)); return q.map(x => x.archivo).filter(Boolean); };
@@ -34,6 +35,8 @@ window.DEMO = (() => {
       for (const k of ["jugadora", "entreno", "tipo", "minutos", "metidos", "tirados", "texto", "dia", "archivo"]) o[k] = p["p_" + k]; D.actividades.unshift(o); if (p.p_esfuerzo) RPE[o.id] = p.p_esfuerzo; return o.id; },
     gb_reaccionar: p => { const es = r => r.actividad === p.p_actividad && r.jugadora === p.p_jugadora, v = D.reacciones.some(r => es(r) && r.tipo === p.p_tipo);
       D.reacciones = D.reacciones.filter(r => !es(r) || (v ? r.tipo !== p.p_tipo : p.p_tipo === "gusta" || r.tipo === "gusta")); if (!v) D.reacciones.push({ actividad: p.p_actividad, jugadora: p.p_jugadora, tipo: p.p_tipo }); },
+    gb_comentar: p => { D.comentarios.push({ id: ++sig, actividad: p.p_actividad, jugadora: p.p_jugadora, texto: p.p_texto.trim(), creada: new Date().toISOString(), mia: true }); return sig; },
+    gb_borrar_comentario: p => { D.comentarios = D.comentarios.filter(x => x.id !== p.p_id); },
     gb_retar: p => { D.apuestas.unshift({ id: ++sig, reta: p.p_reta, retada: p.p_retada, texto: p.p_texto, puntos: p.p_puntos, estado: "pendiente", ganadora: null, dia: null }); return sig; },
     gb_responder: p => { if (p.p_acepta) D.apuestas.find(x => x.id === p.p_id).estado = "aceptada"; else D.apuestas = D.apuestas.filter(x => x.id !== p.p_id); },
     gb_moderar: p => { const x = D.apuestas.find(x => x.id === p.p_id); if (p.p_accion === "anular") D.apuestas = D.apuestas.filter(y => y !== x); else if (p.p_accion === "aceptar") x.estado = "aceptada"; else Object.assign(x, { estado: "resuelta", ganadora: p.p_ganadora, dia: hoy }); },
@@ -46,7 +49,7 @@ window.DEMO = (() => {
     gb_guardar_entreno: p => { let e = D.entrenos.find(x => x.id === p.p_id); if (!e) D.entrenos.unshift(e = { id: ++sig, num: Math.max(0, ...D.entrenos.map(x => x.num)) + 1, archivo: null });
       Object.assign(e, { titulo: p.p_titulo, fecha: p.p_fecha, detalle: p.p_detalle, enlace: p.p_enlace }); if (p.p_archivo !== null) e.archivo = p.p_archivo || null; return []; },
     gb_guardar_reto: p => { D.retos.unshift({ id: ++sig, titulo: p.p_titulo, tipo: p.p_tipo || null, medida: p.p_medida, meta: p.p_meta, desde: p.p_desde, hasta: p.p_hasta, puntos: p.p_puntos }); },
-    gb_borrar: p => { if (p.p_que === "entreno") D.actividades.forEach(a => { if (a.entreno === p.p_id) a.entreno = null; }); if (p.p_que === "jugadora") quita("actividades", a => a.jugadora === p.p_id); return quita({ entreno: "entrenos", jugadora: "jugadoras", reto: "retos" }[p.p_que], x => x.id === p.p_id); }
+    gb_borrar: p => { if (p.p_que === "entreno") D.actividades.forEach(a => { if (a.entreno === p.p_id) a.entreno = null; }); if (p.p_que === "jugadora") D.comentarios = D.comentarios.filter(x => x.jugadora !== p.p_id); if (p.p_que === "jugadora") quita("actividades", a => a.jugadora === p.p_id); return quita({ entreno: "entrenos", jugadora: "jugadoras", reto: "retos" }[p.p_que], x => x.id === p.p_id); }
   };
   const f = async (fn, p) => JSON.parse(JSON.stringify(api[fn](p) ?? null));
   f.subir = (n, b) => archivos.set(n, URL.createObjectURL(b)); f.url = n => archivos.get(n);

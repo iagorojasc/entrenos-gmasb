@@ -179,3 +179,6 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:700;padding:0;margin-bot
 .car dl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 14px}.car dd{font-weight:900;font-size:25px;line-height:1}.car dt{font-size:14px;line-height:1.2;margin-top:4px}
 .sem{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;font-size:15px}.sem i{height:12px;border-radius:9px;background:#eee4f8;overflow:hidden}.sem u{display:block;height:100%;background:var(--mo)}.sem i:first-of-type u{background:var(--na)}.sem b{text-align:right}
 .res{background:var(--mo)}#dResumen canvas{display:block;width:100%;max-width:420px;height:auto;margin:0 auto 16px;border-radius:18px}#dResumen .chips{margin:14px 0}#dResumen .fila{justify-content:flex-end}#zNada{margin:0 0 16px}
+/* ---------- Comentarios ---------- */
+.coms{margin-top:8px}.coms p{margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.coment{list-style:none;margin:14px 0;padding:0;display:grid;gap:14px;max-height:42dvh;overflow-y:auto;overscroll-behavior:contain}.coment li{display:flex;gap:10px;align-items:flex-start}.coment li>div{min-width:0;flex:1}.coment p{margin:2px 0;white-space:pre-line;overflow-wrap:anywhere}.coment small{font-size:14px}

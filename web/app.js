@@ -13,10 +13,10 @@ if (!mem.get("disp")) mem.set("disp", [...crypto.getRandomValues(new Uint8Array(
 const TIPOS = { fuerza: "Fuerza", aerobico: "Aeróbico", tiro: "Tiro", movilidad: "Movilidad", deporte: "Otro deporte", pista: "Pista presencial" };
 const REAC = { gusta: ["❤️", "Me gusta"], vamos: ["🔥", "¡Vamos!"], bestia: ["💪", "Bestia"], triple: ["🎯", "Triple"] };
 let codigo = demo ? "demo" : mem.get("codigo"), yo = null, clave = mem.get("clave"), editando = null, filtro = false, tope = 12, topeE = 8, periodo = "semana", clase = "puntos", rival = null;
-let D = { entrenos: [], jugadoras: [], actividades: [], retos: [], reacciones: [], hechos: [], apuestas: [] }, C = null, RPE = {};
+let D = { entrenos: [], jugadoras: [], actividades: [], retos: [], reacciones: [], hechos: [], apuestas: [], comentarios: [] }, C = null, RPE = {};
 
 // ---------- Servidor ----------
-const MENSAJES = { codigo_equipo: "Ese código de equipo no es correcto.", codigo_entrenador: "La clave del entrenador no es correcta.", nombre: "Escribe tu nombre y apellido.", archivo: "No se ha podido subir la foto o el vídeo. Prueba con otro.", enlace: "El enlace tiene que empezar por https://", titulo: "Falta el título.", prueba: "Para que cuente un entreno del equipo hace falta una foto o un vídeo.", dia: "Solo puedes subir entrenos de hoy, ayer o anteayer.", apuesta: "Escribe la apuesta y pon entre 1 y 50 puntos.", esfuerzo: "Marca cuánto te ha costado, del 1 al 10.", reto: "Ese reto ya ha cambiado. Recarga la página.", permiso: "Solo puedes borrar lo que has subido tú desde este móvil." };
+const MENSAJES = { codigo_equipo: "Ese código de equipo no es correcto.", codigo_entrenador: "La clave del entrenador no es correcta.", nombre: "Escribe tu nombre y apellido.", archivo: "No se ha podido subir la foto o el vídeo. Prueba con otro.", enlace: "El enlace tiene que empezar por https://", titulo: "Falta el título.", prueba: "Para que cuente un entreno del equipo hace falta una foto o un vídeo.", dia: "Solo puedes subir entrenos de hoy, ayer o anteayer.", apuesta: "Escribe la apuesta y pon entre 1 y 50 puntos.", esfuerzo: "Marca cuánto te ha costado, del 1 al 10.", reto: "Ese reto ya ha cambiado. Recarga la página.", comentario: "Escribe un comentario de hasta 500 letras.", borrado: "Ese entreno ya no está en el muro.", permiso: "Solo puedes borrar lo que has subido tú desde este móvil." };
 const cab = { apikey: CONFIG.key };
 async function pide(ruta, o) {
   let r; try { r = await fetch(CONFIG.url + ruta, o); } catch { throw Error("No hay conexión. Inténtalo otra vez."); }
@@ -126,18 +126,21 @@ function puerta(error = "") {
     yo = j; mem.set("yo", JSON.stringify(j)); await cargar(); scrollTo(0, 0); if (!mio().foto && !mio().avatar) abrirPerfil();
   });
 }
-function enviar(form, f) {
+function enviar(form, f, cierra = true) {
   form.onsubmit = async e => {
     e.preventDefault();
     const b = form.querySelector(".pri"), er = form.querySelector(".error"), t = b.textContent;
     if (b.disabled) return;
     b.disabled = true; b.textContent = "Un momento…"; er.textContent = "";
-    try { await f(b); form.closest("dialog")?.close(); } catch (x) { er.textContent = x.message; er.scrollIntoView({ block: "center" }); }
+    try { await f(b); if (cierra) form.closest("dialog")?.close(); } catch (x) { er.textContent = x.message; er.scrollIntoView({ block: "center" }); }
     b.disabled = false; b.textContent = t;
   };
 }
 
 const reacciones = a => Object.entries(REAC).map(([k, v]) => { const L = D.reacciones.filter(r => r.actividad === a.id && r.tipo === k); return `<button data-a="reac" data-id="${+a.id}" data-t="${k}" aria-label="${v[1]}, ${L.length}" title="${v[1]}" aria-pressed="${L.some(r => r.jugadora === yo.id)}">${v[0]}${L.length ? ` <b>${L.length}</b>` : ""}</button>`; }).join("");
+const comentariosDe = id => (D.comentarios || []).filter(x => x.actividad === id);
+// En el muro sale el último; el resto se abre al tocar.
+const resumenComentarios = id => { const L = comentariosDe(id), u = L.at(-1); return `${u ? `<p><b>${esc(C.P.get(u.jugadora).nombre.split(" ")[0])}</b> ${esc(u.texto)}</p>` : ""}<button class="liso" data-a="comentar" data-id="${+id}">${L.length > 1 ? `Ver los ${L.length} comentarios` : L.length ? "Responder" : "Comentar"}</button>`; };
 const persecucion = () => {
   const L = tabla("semana", "puntos"), i = L.findIndex(x => x.p.id === yo.id), m = L[i], sup = [...L.slice(0, i)].reverse().find(x => x.n > m.n), inf = L.slice(i + 1).find(x => x.n < m.n);
   if (m.n <= 0) return L[0].n > 0 ? `Esta semana manda ${esc(L[0].p.nombre)} con ${L[0].n} puntos. ${m.n < 0 ? `Tú vas con ${m.n}.` : "Tú aún no has sumado."}` : "Semana nueva y nadie ha sumado todavía. Estrénala tú.";
@@ -180,7 +183,7 @@ const VISTAS = {
           : `<div class="marco plano"><b>${+a.minutos}</b><span>min de ${TIPOS[a.tipo].toLowerCase()}</span></div>`}
         <h3 class="autora">${cara(j, 40)}<span>${n}</span></h3><p class="datos"><b>${TIPOS[a.tipo]}</b><span>${+a.minutos} min</span>${a.tirados ? `<span>${+a.metidos} de ${+a.tirados} tiros</span>` : ""}<span>+${pts} puntos${pts && doble(a) ? " (x2)" : ""}</span></p>
         ${e ? `<p>Entreno ${+e.num}: ${esc(e.titulo)}</p>` : ""}${a.texto ? `<p class="dice">${esc(a.texto)}</p>` : ""}<p class="cuando">${cuando(a.dia)}</p>
-        <div class="reac">${reacciones(a)}</div>${a.mia || clave ? `<button class="liso" data-a="borraActividad" data-id="${+a.id}">Borrar</button>` : ""}</article>`; }).join("")}</div>${D.actividades.length > tope ? `<button class="sec mas" data-a="mas">Ver más</button>` : ""}`
+        <div class="reac">${reacciones(a)}</div><div class="coms" data-coms="${+a.id}">${resumenComentarios(a.id)}</div>${a.mia || clave ? `<button class="liso" data-a="borraActividad" data-id="${+a.id}">Borrar entreno</button>` : ""}</article>`; }).join("")}</div>${D.actividades.length > tope ? `<button class="sec mas" data-a="mas">Ver más</button>` : ""}`
         : vacio("Aún no hay entrenos", "Sube el primero y estrena el muro."));
   },
   retos() {
@@ -374,6 +377,17 @@ enviar($("dApuesta").querySelector("form"), async () => {
   await rpc("gb_retar", { p_codigo: codigo, p_reta: yo.id, p_retada: +$("aRival").value, p_texto: $("aTexto").value.trim(), p_puntos: +$("aPuntos").value });
   await cargar(); $("retos").scrollIntoView();
 });
+let comentando = null;
+function pintaComentarios() {
+  const L = comentariosDe(comentando), caja = document.querySelector(`[data-coms="${comentando}"]`);
+  if (caja) caja.innerHTML = resumenComentarios(comentando);
+  $("oLista").innerHTML = L.map(x => { const p = C.P.get(x.jugadora); return `<li>${cara(p, 40)}<div><b>${esc(p.nombre)}</b> <small>${cuando(new Date(x.creada).toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" }))}</small><p>${esc(x.texto)}</p>${x.mia || clave ? `<button class="liso" data-a="borraComentario" data-id="${+x.id}">Borrar</button>` : ""}</div></li>`; }).join("") || "<li>Todavía no hay comentarios. Escribe el primero.</li>";
+  $("oLista").scrollTop = $("oLista").scrollHeight;
+}
+enviar($("dComenta").querySelector("form"), async () => {
+  await rpc("gb_comentar", { ...base(), p_jugadora: yo.id, p_actividad: comentando, p_texto: $("oTexto").value }); $("oTexto").value = "";
+  await recalcula(); pintaComentarios();
+}, false);
 enviar($("dReto").querySelector("form"), async () => {
   if ($("rHasta").value < $("rDesde").value) throw Error("El final tiene que ser después del principio.");
   await rpc("gb_guardar_reto", { p_entrenador: clave, p_titulo: $("rTitulo").value, p_tipo: $("rMedida").value === "canastas" ? "tiro" : $("rTipo").value, p_medida: $("rMedida").value, p_meta: +$("rMeta").value, p_desde: $("rDesde").value, p_hasta: $("rHasta").value, p_puntos: +$("rPuntos").value });
@@ -437,6 +451,9 @@ const ACC = {
   filtro: () => { filtro = !filtro; pintar("entrenos"); }, mas: () => { tope += 12; pintar("muro"); },
   periodo: v => { periodo = v; pintar("ranking"); }, clase: v => { clase = v; pintar("ranking"); },
   reac: async (id, b) => { await rpc("gb_reaccionar", { p_codigo: codigo, p_jugadora: yo.id, p_actividad: id, p_tipo: b.dataset.t }); await recalcula(); const a = D.actividades.find(x => x.id === id); if (a) b.closest(".reac").innerHTML = reacciones(a); },
+  comentar: id => { const a = D.actividades.find(x => x.id === id), d = $("dComenta"); comentando = id; d.querySelector("form").reset(); d.querySelector(".error").textContent = "";
+    $("oDe").textContent = `${C.P.get(a.jugadora).nombre}: ${TIPOS[a.tipo].toLowerCase()}, ${a.minutos} min`; d.showModal(); pintaComentarios(); },
+  borraComentario: async id => { if (!confirm("¿Borrar este comentario?")) return; await rpc("gb_borrar_comentario", { ...base(), p_entrenador: clave, p_id: id }); await recalcula(); pintaComentarios(); },
   ver: id => { const a = D.actividades.find(x => x.id === id), n = C.P.get(a.jugadora).nombre; $("vImg").src = url(a.archivo); $("vImg").alt = n + " entrenando"; $("vTexto").textContent = n + (a.texto ? ": " + a.texto : ""); $("dVer").showModal(); },
   reto: () => { const d = $("dReto"); d.querySelector("form").reset(); d.querySelector(".error").textContent = ""; $("rDesde").value = C.inicio; $("rHasta").value = mas(C.inicio, 6); d.showModal(); },
   borraActividad: id => confirm("¿Borrar este entreno? No se puede deshacer.") && rpc("gb_borrar_actividad", { ...base(), p_entrenador: clave, p_id: id }).then(limpiar).then(cargar),
