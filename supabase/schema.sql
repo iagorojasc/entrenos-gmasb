@@ -1,93 +1,105 @@
--- Web de entrenamientos G+B. Las tablas viven en un esquema no expuesto:
--- solo se llega a ellas por las funciones de abajo, que exigen un código.
+-- Entrenos G+B. Las tablas viven en un esquema no expuesto: solo se llega a
+-- ellas por las funciones gb_*, que exigen el código del equipo o la clave del entrenador.
 create schema if not exists gmasb;
 revoke all on schema gmasb from public;
 
 create table if not exists gmasb.ajustes (
-  id int primary key default 1 check (id = 1),
-  equipo text not null,
-  entrenador text not null
+  id int primary key default 1 check (id = 1), equipo text not null, entrenador text not null
 );
 create table if not exists gmasb.jugadoras (
-  id bigint generated always as identity primary key,
-  nombre text not null,
-  clave text not null unique
+  id bigint generated always as identity primary key, nombre text not null, clave text not null unique
 );
 create table if not exists gmasb.entrenos (
-  id bigint generated always as identity primary key,
-  num int not null unique,
-  titulo text not null,
-  fecha date,
-  detalle text not null default '',
-  enlace text not null default '',
-  imagen text
+  id bigint generated always as identity primary key, num int not null unique, titulo text not null,
+  fecha date, detalle text not null default '', enlace text not null default '', archivo text
 );
-create table if not exists gmasb.fotos (
+create table if not exists gmasb.actividades (
   id bigint generated always as identity primary key,
   jugadora bigint not null references gmasb.jugadoras on delete cascade,
-  entreno bigint not null references gmasb.entrenos on delete cascade,
-  imagen text not null,
+  entreno bigint references gmasb.entrenos on delete set null,
+  tipo text not null check (tipo in ('fuerza', 'aerobico', 'tiro', 'movilidad', 'deporte')),
+  minutos int not null check (minutos between 5 and 300),
+  metidos int, tirados int,
   texto text not null default '',
-  dispositivo text not null,
-  creada timestamptz not null default now()
+  archivo text unique, medio text check (medio in ('foto', 'video')), bytes bigint not null default 0,
+  dia date not null, dispositivo text not null, creada timestamptz not null default now(),
+  check ((archivo is null) = (medio is null)),
+  check ((metidos is null) = (tirados is null)),
+  check (tirados is null or (tirados between 1 and 2000 and metidos between 0 and tirados))
 );
-create index if not exists fotos_jugadora on gmasb.fotos (jugadora);
-create index if not exists fotos_entreno on gmasb.fotos (entreno);
-alter table gmasb.ajustes enable row level security;
-alter table gmasb.jugadoras enable row level security;
-alter table gmasb.entrenos enable row level security;
-alter table gmasb.fotos enable row level security;
+create index if not exists actividades_jugadora on gmasb.actividades (jugadora);
+create index if not exists actividades_entreno on gmasb.actividades (entreno);
+create table if not exists gmasb.reacciones (
+  actividad bigint references gmasb.actividades on delete cascade,
+  jugadora bigint references gmasb.jugadoras on delete cascade,
+  tipo text not null check (tipo in ('vamos', 'bestia', 'triple')),
+  primary key (actividad, jugadora)
+);
+create index if not exists reacciones_jugadora on gmasb.reacciones (jugadora);
+create table if not exists gmasb.retos (
+  id bigint generated always as identity primary key, titulo text not null,
+  tipo text check (tipo in ('fuerza', 'aerobico', 'tiro', 'movilidad', 'deporte')),
+  medida text not null check (medida in ('sesiones', 'minutos', 'canastas')),
+  meta int not null check (meta between 1 and 100000),
+  desde date not null, hasta date not null, puntos int not null check (puntos between 0 and 500),
+  check (hasta >= desde)
+);
+-- Permisos de subida (duran una hora) y archivos pendientes de borrar del almacén.
+create table if not exists gmasb.subidas (archivo text primary key, dispositivo text not null, creada timestamptz not null default now());
+create table if not exists gmasb.papelera (archivo text primary key);
+do $$ declare t text; begin
+  for t in select tablename from pg_catalog.pg_tables where schemaname = 'gmasb' loop
+    execute format('alter table gmasb.%I enable row level security', t);
+  end loop;
+end $$;
 
-create or replace function gmasb.h(t text) returns text
-language sql immutable set search_path = '' as
+create or replace function gmasb.h(t text) returns text language sql immutable set search_path = '' as
 $$ select pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(coalesce(t, ''), 'UTF8')), 'hex') $$;
-
+create or replace function gmasb.hoy() returns date language sql stable set search_path = '' as
+$$ select (now() at time zone 'Europe/Madrid')::date $$;
 create or replace function gmasb.configurar(p_equipo text, p_entrenador text) returns void
 language sql set search_path = '' as $$
   insert into gmasb.ajustes values (1, gmasb.h(p_equipo), gmasb.h(p_entrenador))
   on conflict (id) do update set equipo = excluded.equipo, entrenador = excluded.entrenador
 $$;
-
-create or replace function gmasb.es_entrenador(c text) returns boolean
-language sql stable set search_path = '' as
+create or replace function gmasb.es_entrenador(c text) returns boolean language sql stable set search_path = '' as
 $$ select exists (select 1 from gmasb.ajustes where entrenador = gmasb.h(c)) $$;
-
-create or replace function gmasb.exige_equipo(c text) returns void
-language plpgsql stable set search_path = '' as $$
+create or replace function gmasb.exige_equipo(c text) returns void language plpgsql stable set search_path = '' as $$
 begin
-  if not exists (select 1 from gmasb.ajustes where equipo = gmasb.h(c)) then
-    raise exception 'codigo_equipo';
-  end if;
+  if not exists (select 1 from gmasb.ajustes where equipo = gmasb.h(c)) then raise exception 'codigo_equipo'; end if;
 end $$;
-
-create or replace function gmasb.exige_entrenador(c text) returns void
-language plpgsql stable set search_path = '' as $$
+create or replace function gmasb.exige_entrenador(c text) returns void language plpgsql stable set search_path = '' as $$
 begin
   if not gmasb.es_entrenador(c) then raise exception 'codigo_entrenador'; end if;
 end $$;
 
-create or replace function gmasb.imagen_ok(t text) returns boolean
-language sql immutable set search_path = '' as
-$$ select length(t) < 700000 and t ~ '^data:image/jpeg;base64,[A-Za-z0-9+/]+=*$' $$;
+-- Gasta un permiso de subida y devuelve el tamaño del archivo ya subido.
+create or replace function gmasb.usar_subida(p_archivo text, p_dispositivo text) returns bigint
+language plpgsql set search_path = '' as $$
+declare b bigint;
+begin
+  delete from gmasb.subidas where archivo = p_archivo and dispositivo = gmasb.h(p_dispositivo);
+  if not found then raise exception 'archivo'; end if;
+  select coalesce((metadata->>'size')::bigint, 0) into b from storage.objects where bucket_id = 'gmasb' and name = p_archivo;
+  if not found then raise exception 'archivo'; end if;
+  return b;
+end $$;
+create or replace function gmasb.tirar(p_archivo text) returns void language sql set search_path = '' as
+$$ insert into gmasb.papelera select p_archivo where p_archivo is not null on conflict do nothing $$;
 
 create or replace function public.gb_cargar(p_codigo text, p_dispositivo text) returns json
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform gmasb.exige_equipo(p_codigo);
   return json_build_object(
-    'entrenos', (select coalesce(json_agg(json_build_object('id', id, 'num', num, 'titulo', titulo,
-       'fecha', fecha, 'detalle', detalle, 'enlace', enlace, 'imagen', imagen is not null) order by num desc), '[]') from gmasb.entrenos),
+    'hoy', gmasb.hoy(),
+    'entrenos', (select coalesce(json_agg(e order by num desc), '[]') from gmasb.entrenos e),
     'jugadoras', (select coalesce(json_agg(json_build_object('id', id, 'nombre', nombre) order by clave), '[]') from gmasb.jugadoras),
-    'fotos', (select coalesce(json_agg(json_build_object('id', id, 'jugadora', jugadora, 'entreno', entreno,
-       'texto', texto, 'creada', creada, 'mia', dispositivo = gmasb.h(p_dispositivo)) order by id desc), '[]') from gmasb.fotos));
-end $$;
-
-create or replace function public.gb_imagen(p_codigo text, p_tipo text, p_id bigint) returns text
-language plpgsql stable security definer set search_path = '' as $$
-begin
-  perform gmasb.exige_equipo(p_codigo);
-  if p_tipo = 'entreno' then return (select imagen from gmasb.entrenos where id = p_id); end if;
-  return (select imagen from gmasb.fotos where id = p_id);
+    'retos', (select coalesce(json_agg(r order by hasta desc, id desc), '[]') from gmasb.retos r),
+    'reacciones', (select coalesce(json_agg(x), '[]') from gmasb.reacciones x),
+    'actividades', (select coalesce(json_agg(json_build_object('id', id, 'jugadora', jugadora, 'entreno', entreno, 'tipo', tipo,
+       'minutos', minutos, 'metidos', metidos, 'tirados', tirados, 'texto', texto, 'archivo', archivo, 'medio', medio, 'bytes', bytes,
+       'dia', dia, 'creada', creada, 'mia', dispositivo = gmasb.h(p_dispositivo)) order by id desc), '[]') from gmasb.actividades));
 end $$;
 
 create or replace function public.gb_entrar(p_codigo text, p_nombre text) returns json
@@ -102,62 +114,131 @@ begin
   return json_build_object('id', r.id, 'nombre', r.nombre);
 end $$;
 
-create or replace function public.gb_publicar(p_codigo text, p_dispositivo text, p_jugadora bigint,
-  p_entreno bigint, p_imagen text, p_texto text) returns bigint
+create or replace function public.gb_subida(p_codigo text, p_dispositivo text, p_ext text) returns text
 language plpgsql security definer set search_path = '' as $$
-declare r bigint;
+declare a text;
 begin
   perform gmasb.exige_equipo(p_codigo);
-  if gmasb.imagen_ok(p_imagen) is not true then raise exception 'imagen'; end if;
   if length(coalesce(p_dispositivo, '')) < 16 then raise exception 'dispositivo'; end if;
-  insert into gmasb.fotos (jugadora, entreno, imagen, texto, dispositivo)
-  values (p_jugadora, p_entreno, p_imagen, left(coalesce(p_texto, ''), 280), gmasb.h(p_dispositivo))
+  if p_ext is null or p_ext not in ('jpg', 'mp4', 'webm', 'mov') then raise exception 'archivo'; end if;
+  a := pg_catalog.gen_random_uuid()::text || '.' || p_ext;
+  insert into gmasb.subidas (archivo, dispositivo) values (a, gmasb.h(p_dispositivo));
+  return a;
+end $$;
+
+create or replace function public.gb_publicar(p_codigo text, p_dispositivo text, p_jugadora bigint, p_entreno bigint,
+  p_tipo text, p_minutos int, p_metidos int, p_tirados int, p_texto text, p_dia date, p_archivo text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare r bigint; b bigint := 0;
+begin
+  perform gmasb.exige_equipo(p_codigo);
+  if length(coalesce(p_dispositivo, '')) < 16 then raise exception 'dispositivo'; end if;
+  if p_dia is null or p_dia not between gmasb.hoy() - 2 and gmasb.hoy() then raise exception 'dia'; end if;
+  if p_entreno is not null and p_archivo is null then raise exception 'prueba'; end if;
+  if p_archivo is not null then b := gmasb.usar_subida(p_archivo, p_dispositivo); end if;
+  insert into gmasb.actividades (jugadora, entreno, tipo, minutos, metidos, tirados, texto, dia, archivo, medio, bytes, dispositivo)
+  values (p_jugadora, p_entreno, p_tipo, p_minutos, case when p_tipo = 'tiro' then p_metidos end, case when p_tipo = 'tiro' then p_tirados end,
+    left(coalesce(p_texto, ''), 280), p_dia, p_archivo,
+    case when p_archivo is null then null when p_archivo like '%.jpg' then 'foto' else 'video' end, b, gmasb.h(p_dispositivo))
   returning id into r;
   return r;
 end $$;
 
-create or replace function public.gb_borrar_foto(p_codigo text, p_dispositivo text, p_entrenador text, p_id bigint) returns boolean
+create or replace function public.gb_reaccionar(p_codigo text, p_jugadora bigint, p_actividad bigint, p_tipo text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   perform gmasb.exige_equipo(p_codigo);
-  delete from gmasb.fotos where id = p_id
-    and (dispositivo = gmasb.h(p_dispositivo) or gmasb.es_entrenador(p_entrenador));
-  return found;
+  delete from gmasb.reacciones where actividad = p_actividad and jugadora = p_jugadora and tipo = p_tipo;
+  if not found then
+    insert into gmasb.reacciones values (p_actividad, p_jugadora, p_tipo)
+    on conflict (actividad, jugadora) do update set tipo = excluded.tipo;
+  end if;
+end $$;
+
+-- Las funciones de borrado devuelven los archivos que la web debe quitar del almacén.
+create or replace function public.gb_borrar_actividad(p_codigo text, p_dispositivo text, p_entrenador text, p_id bigint) returns text[]
+language plpgsql security definer set search_path = '' as $$
+declare a text;
+begin
+  perform gmasb.exige_equipo(p_codigo);
+  delete from gmasb.actividades where id = p_id
+    and (dispositivo = gmasb.h(p_dispositivo) or gmasb.es_entrenador(p_entrenador)) returning archivo into a;
+  if not found then raise exception 'permiso'; end if;
+  perform gmasb.tirar(a);
+  return array_remove(array[a], null);
 end $$;
 
 create or replace function public.gb_soy_entrenador(p_entrenador text) returns boolean
 language sql stable security definer set search_path = '' as $$ select gmasb.es_entrenador(p_entrenador) $$;
 
--- p_imagen: null = dejar la que hay, '' = quitarla
-create or replace function public.gb_guardar_entreno(p_entrenador text, p_id bigint, p_titulo text, p_fecha date,
-  p_detalle text, p_enlace text, p_imagen text) returns bigint
+-- p_archivo: null = dejar la imagen que hay, '' = quitarla
+create or replace function public.gb_guardar_entreno(p_entrenador text, p_dispositivo text, p_id bigint, p_titulo text, p_fecha date,
+  p_detalle text, p_enlace text, p_archivo text) returns text[]
 language plpgsql security definer set search_path = '' as $$
-declare r bigint;
+declare viejo text;
 begin
   perform gmasb.exige_entrenador(p_entrenador);
   if length(btrim(coalesce(p_titulo, ''))) not between 1 and 120 then raise exception 'titulo'; end if;
   if coalesce(p_enlace, '') !~ '^($|https?://)' then raise exception 'enlace'; end if;
-  if p_imagen <> '' and not gmasb.imagen_ok(p_imagen) then raise exception 'imagen'; end if;
+  if p_archivo <> '' then perform gmasb.usar_subida(p_archivo, p_dispositivo); end if;
   if p_id is null then
-    insert into gmasb.entrenos (num, titulo, fecha, detalle, enlace, imagen)
+    insert into gmasb.entrenos (num, titulo, fecha, detalle, enlace, archivo)
     values ((select coalesce(max(num), 0) + 1 from gmasb.entrenos), btrim(p_titulo), p_fecha,
-      left(coalesce(p_detalle, ''), 8000), coalesce(p_enlace, ''), nullif(p_imagen, '')) returning id into r;
+      left(coalesce(p_detalle, ''), 8000), coalesce(p_enlace, ''), nullif(p_archivo, ''));
   else
+    select archivo into viejo from gmasb.entrenos where id = p_id for update;
     update gmasb.entrenos set titulo = btrim(p_titulo), fecha = p_fecha, detalle = left(coalesce(p_detalle, ''), 8000),
-      enlace = coalesce(p_enlace, ''), imagen = case when p_imagen is null then imagen else nullif(p_imagen, '') end
-    where id = p_id returning id into r;
+      enlace = coalesce(p_enlace, ''), archivo = case when p_archivo is null then archivo else nullif(p_archivo, '') end where id = p_id;
+    if p_archivo is not null and viejo is not null then perform gmasb.tirar(viejo); return array[viejo]; end if;
   end if;
-  return r;
+  return '{}';
 end $$;
 
-create or replace function public.gb_borrar(p_entrenador text, p_tipo text, p_id bigint) returns void
+create or replace function public.gb_guardar_reto(p_entrenador text, p_titulo text, p_tipo text, p_medida text, p_meta int,
+  p_desde date, p_hasta date, p_puntos int) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   perform gmasb.exige_entrenador(p_entrenador);
-  if p_tipo = 'entreno' then delete from gmasb.entrenos where id = p_id;
-  elsif p_tipo = 'jugadora' then delete from gmasb.jugadoras where id = p_id;
-  end if;
+  if length(btrim(coalesce(p_titulo, ''))) not between 1 and 120 then raise exception 'titulo'; end if;
+  insert into gmasb.retos (titulo, tipo, medida, meta, desde, hasta, puntos)
+  values (btrim(p_titulo), nullif(p_tipo, ''), p_medida, p_meta, p_desde, p_hasta, p_puntos);
 end $$;
 
-grant execute on function public.gb_cargar, public.gb_imagen, public.gb_entrar, public.gb_publicar,
-  public.gb_borrar_foto, public.gb_soy_entrenador, public.gb_guardar_entreno, public.gb_borrar to anon;
+create or replace function public.gb_borrar(p_entrenador text, p_que text, p_id bigint) returns text[]
+language plpgsql security definer set search_path = '' as $$
+declare a text[] := '{}';
+begin
+  perform gmasb.exige_entrenador(p_entrenador);
+  if p_que = 'entreno' then
+    delete from gmasb.entrenos where id = p_id returning array_remove(array[archivo], null) into a;
+  elsif p_que = 'jugadora' then
+    select coalesce(array_agg(archivo), '{}') into a from gmasb.actividades where jugadora = p_id and archivo is not null;
+    delete from gmasb.jugadoras where id = p_id;
+  elsif p_que = 'reto' then
+    delete from gmasb.retos where id = p_id;
+  end if;
+  perform gmasb.tirar(x) from unnest(a) x;
+  return coalesce(a, '{}');
+end $$;
+
+-- Almacén: solo se puede subir a un nombre con permiso vigente y borrar lo que está en la papelera.
+-- Los archivos se ven por su dirección, que es aleatoria y no se puede listar.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('gmasb', 'gmasb', true, 26214400, array['image/jpeg', 'video/mp4', 'video/webm', 'video/quicktime'])
+on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+create or replace function public.gb_puede_subir(n text) returns boolean language sql stable security definer set search_path = '' as
+$$ select exists (select 1 from gmasb.subidas where archivo = n and creada > now() - interval '1 hour') $$;
+create or replace function public.gb_en_papelera(n text) returns boolean language sql stable security definer set search_path = '' as
+$$ select exists (select 1 from gmasb.papelera where archivo = n) $$;
+drop policy if exists gb_subir on storage.objects;
+create policy gb_subir on storage.objects for insert to anon with check (bucket_id = 'gmasb' and public.gb_puede_subir(name));
+drop policy if exists gb_ver_papelera on storage.objects;
+create policy gb_ver_papelera on storage.objects for select to anon using (bucket_id = 'gmasb' and public.gb_en_papelera(name));
+drop policy if exists gb_borrar_papelera on storage.objects;
+create policy gb_borrar_papelera on storage.objects for delete to anon using (bucket_id = 'gmasb' and public.gb_en_papelera(name));
+
+grant execute on function public.gb_cargar, public.gb_entrar, public.gb_subida, public.gb_publicar, public.gb_reaccionar,
+  public.gb_borrar_actividad, public.gb_soy_entrenador, public.gb_guardar_entreno, public.gb_guardar_reto, public.gb_borrar,
+  public.gb_puede_subir, public.gb_en_papelera to anon;
+notify pgrst, 'reload schema';

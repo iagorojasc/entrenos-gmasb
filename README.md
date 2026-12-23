@@ -1,9 +1,13 @@
 # Entrenos G+B
 
-Web del equipo: el entrenador sube los entrenamientos y cada jugadora entra con su nombre, sube su foto y ve cuántos lleva hechos.
+El Strava del equipo: cada jugadora entra con su nombre, sube lo que ha entrenado (con foto o vídeo) y compite en el ranking.
 
 - `web/`: la web (HTML, CSS y JS, sin compilación). Se publica sola en GitHub Pages con cada push a `main`.
-- `supabase/schema.sql`: base de datos. Las fotos se guardan ahí, nunca en este repositorio.
+- `web/config.js`: conexión y reglas de puntos.
+- `web/puntos.js`: cálculo de puntos, rachas, retos, MVP y medallas.
+- `supabase/schema.sql`: base de datos y almacén. Las fotos y los vídeos se guardan ahí, nunca en este repositorio.
+
+Las fotos y los vídeos se abren con una dirección aleatoria que solo conoce quien tiene el código del equipo; quien reciba esa dirección puede ver el archivo.
 
 ## Puesta en marcha
 
@@ -13,4 +17,4 @@ Web del equipo: el entrenador sube los entrenamientos y cada jugadora entra con 
 4. Poner la URL y la clave *publishable* en `web/config.js`.
 5. Compartir con el equipo el enlace `https://…/#equipo=CODIGO_EQUIPO`.
 
-Sin configurar, la web funciona en modo demostración y no guarda nada.
+Sin configurar, o añadiendo `?demo` a la dirección, la web usa datos de ejemplo y no guarda nada.

@@ -1,31 +1,45 @@
-// Imita en memoria las funciones de Supabase. Solo se usa si config.js está vacío.
+// Imita en memoria las funciones de Supabase, con datos inventados.
 window.DEMO = (() => {
-  const hoy = Date.now(), dia = n => new Date(hoy - n * 864e5).toISOString().slice(0, 10);
-  const foto = (a, b) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500"><rect width="400" height="500" fill="${a}"/><rect y="370" width="400" height="130" fill="${b}"/><circle cx="200" cy="270" r="110" fill="#f39200"/><path d="M92 250q108 50 216 0M200 160v220" stroke="#2b1247" stroke-width="6" fill="none"/></svg>`);
-  let sig = 100;
-  const E = [
-    { id: 3, num: 3, titulo: "Movilidad de cadera", fecha: dia(1), detalle: "2 vueltas:\n90/90, 8 por lado\nZancada con rotación, 6 por lado\nSentadilla profunda mantenida, 40 s", enlace: "", img: null },
-    { id: 2, num: 2, titulo: "Fuerza de tren superior", fecha: dia(4), detalle: "3 series:\nFlexiones, 10\nRemo con goma, 12\nPlancha, 30 s", enlace: "", img: null },
-    { id: 1, num: 1, titulo: "Fuerza de tren inferior", fecha: dia(7), detalle: "3 series:\nSentadilla, 10\nPuente de glúteo, 12\nGemelo a una pierna, 12 por lado", enlace: "", img: null }];
-  const J = [{ id: 1, nombre: "Jugadora Uno" }, { id: 2, nombre: "Jugadora Dos" }];
-  const F = [[13, 1, 2, "#4a2079", "#2b1247", "¡Hecho!"], [12, 2, 1, "#7b55a5", "#4a2079", ""], [11, 1, 1, "#2b1247", "#4a2079", "Primer entreno"]]
-    .map(([id, jugadora, entreno, a, b, texto], i) => ({ id, jugadora, entreno, texto, img: foto(a, b), mia: false, creada: new Date(hoy - (i + 1) * 864e5).toISOString() }));
-  const quita = (l, f) => { for (let i = l.length; i--;) if (f(l[i])) l.splice(i, 1); };
-  const norm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const api = {
-    gb_cargar: () => ({ entrenos: E.map(({ img, ...e }) => ({ ...e, imagen: !!img })), jugadoras: J, fotos: F.map(({ img, ...f }) => f) }),
-    gb_imagen: p => (p.p_tipo === "entreno" ? E : F).find(x => x.id === p.p_id)?.img,
-    gb_entrar: p => { let n = p.p_nombre.trim().replace(/\s+/g, " "), j = J.find(x => norm(x.nombre) === norm(n)); if (!j) J.push(j = { id: ++sig, nombre: n }); return j; },
-    gb_publicar: p => { F.unshift({ id: ++sig, jugadora: p.p_jugadora, entreno: p.p_entreno, texto: p.p_texto, img: p.p_imagen, mia: true, creada: new Date().toISOString() }); return sig; },
-    gb_borrar_foto: p => { quita(F, f => f.id === p.p_id); return true; },
-    gb_soy_entrenador: () => true,
-    gb_guardar_entreno: p => {
-      let e = E.find(x => x.id === p.p_id);
-      if (!e) E.unshift(e = { id: ++sig, num: Math.max(0, ...E.map(x => x.num)) + 1, img: null });
-      Object.assign(e, { titulo: p.p_titulo, fecha: p.p_fecha, detalle: p.p_detalle, enlace: p.p_enlace });
-      if (p.p_imagen !== null) e.img = p.p_imagen || null; return e.id;
-    },
-    gb_borrar: p => { quita(p.p_tipo === "entreno" ? E : J, x => x.id === p.p_id); quita(F, f => f[p.p_tipo] === p.p_id); }
+  const mas = (d, n) => new Date(Date.parse(d + "T12:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" }), archivos = new Map();
+  let sig = 1000, s = 7; const az = n => (s = (s * 16807) % 2147483647) % n;
+  const dibujo = i => { const [a, b] = [["#4a2079", "#210a3b"], ["#7b55a5", "#4a2079"], ["#210a3b", "#5a2791"]][i % 3]; return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500"><rect width="400" height="500" fill="${a}"/><rect y="370" width="400" height="130" fill="${b}"/><circle cx="200" cy="270" r="110" fill="#f39200"/><path d="M92 250q108 50 216 0M200 160v220" stroke="#2b1247" stroke-width="6" fill="none"/></svg>`); };
+  const D = {
+    hoy,
+    entrenos: [
+      { id: 3, num: 3, titulo: "Movilidad de cadera", fecha: mas(hoy, -1), detalle: "2 vueltas:\n90/90, 8 por lado\nZancada con rotación, 6 por lado\nSentadilla profunda mantenida, 40 s", enlace: "", archivo: null },
+      { id: 2, num: 2, titulo: "Fuerza de tren superior", fecha: mas(hoy, -4), detalle: "3 series:\nFlexiones, 10\nRemo con goma, 12\nPlancha, 30 s", enlace: "", archivo: null },
+      { id: 1, num: 1, titulo: "Fuerza de tren inferior", fecha: mas(hoy, -7), detalle: "3 series:\nSentadilla, 10\nPuente de glúteo, 12\nGemelo a una pierna, 12 por lado", enlace: "", archivo: null }],
+    jugadoras: ["Uno", "Dos", "Tres", "Cuatro", "Cinco"].map((n, i) => ({ id: i + 1, nombre: "Jugadora " + n })),
+    retos: [{ id: 1, titulo: "100 canastas esta semana", tipo: "tiro", medida: "canastas", meta: 100, desde: mas(hoy, -((new Date(hoy + "T12:00Z").getUTCDay() + 6) % 7)), puntos: 30 }],
+    reacciones: [], actividades: []
   };
-  return async (fn, p) => JSON.parse(JSON.stringify(api[fn](p) ?? null));
+  D.retos[0].hasta = mas(D.retos[0].desde, 6);
+  for (let d = 24; d >= 0; d--) for (const j of D.jugadoras) {
+    if (az(10) > 7 - j.id) continue;
+    const tipo = ["fuerza", "aerobico", "tiro", "movilidad", "deporte"][az(5)], ti = 40 + az(80), id = ++sig, foto = az(3) > 0;
+    if (foto) archivos.set(id + ".jpg", dibujo(id));
+    D.actividades.unshift({ id, jugadora: j.id, entreno: foto && d < 7 && az(2) ? 1 + az(3) : null, tipo, minutos: 20 + az(9) * 5, metidos: tipo === "tiro" ? Math.round(ti * (.4 + az(30) / 100)) : null, tirados: tipo === "tiro" ? ti : null,
+      texto: ["", "", "Buenas sensaciones", "Costó, pero hecho"][az(4)], archivo: foto ? id + ".jpg" : null, medio: foto ? "foto" : null, bytes: 200000, dia: mas(hoy, -d), creada: mas(hoy, -d) + "T18:00:00Z", mia: false });
+    if (az(2)) D.reacciones.push({ actividad: id, jugadora: 1 + az(5), tipo: ["vamos", "bestia", "triple"][az(3)] });
+  }
+  const norm = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const quita = (k, f) => { const q = D[k].filter(f); D[k] = D[k].filter(x => !f(x)); return q.map(x => x.archivo).filter(Boolean); };
+  const api = {
+    gb_cargar: () => D,
+    gb_entrar: p => { const n = p.p_nombre.trim().replace(/\s+/g, " "); let j = D.jugadoras.find(x => norm(x.nombre) === norm(n)); if (!j) D.jugadoras.push(j = { id: ++sig, nombre: n }); return j; },
+    gb_subida: p => ++sig + "." + p.p_ext,
+    gb_publicar: p => { const o = { id: ++sig, mia: true, creada: new Date().toISOString(), bytes: 0, medio: p.p_archivo ? /jpg$/.test(p.p_archivo) ? "foto" : "video" : null };
+      for (const k of ["jugadora", "entreno", "tipo", "minutos", "metidos", "tirados", "texto", "dia", "archivo"]) o[k] = p["p_" + k]; D.actividades.unshift(o); return o.id; },
+    gb_reaccionar: p => { const v = D.reacciones.find(r => r.actividad === p.p_actividad && r.jugadora === p.p_jugadora); D.reacciones = D.reacciones.filter(r => r !== v); if (v?.tipo !== p.p_tipo) D.reacciones.push({ actividad: p.p_actividad, jugadora: p.p_jugadora, tipo: p.p_tipo }); },
+    gb_borrar_actividad: p => quita("actividades", a => a.id === p.p_id),
+    gb_soy_entrenador: () => true,
+    gb_guardar_entreno: p => { let e = D.entrenos.find(x => x.id === p.p_id); if (!e) D.entrenos.unshift(e = { id: ++sig, num: Math.max(0, ...D.entrenos.map(x => x.num)) + 1, archivo: null });
+      Object.assign(e, { titulo: p.p_titulo, fecha: p.p_fecha, detalle: p.p_detalle, enlace: p.p_enlace }); if (p.p_archivo !== null) e.archivo = p.p_archivo || null; return []; },
+    gb_guardar_reto: p => { D.retos.unshift({ id: ++sig, titulo: p.p_titulo, tipo: p.p_tipo || null, medida: p.p_medida, meta: p.p_meta, desde: p.p_desde, hasta: p.p_hasta, puntos: p.p_puntos }); },
+    gb_borrar: p => { if (p.p_que === "entreno") D.actividades.forEach(a => { if (a.entreno === p.p_id) a.entreno = null; }); if (p.p_que === "jugadora") quita("actividades", a => a.jugadora === p.p_id); return quita({ entreno: "entrenos", jugadora: "jugadoras", reto: "retos" }[p.p_que], x => x.id === p.p_id); }
+  };
+  const f = async (fn, p) => JSON.parse(JSON.stringify(api[fn](p) ?? null));
+  f.subir = (n, b) => archivos.set(n, URL.createObjectURL(b)); f.url = n => archivos.get(n);
+  return f;
 })();

@@ -23,7 +23,7 @@
 </defs></svg>
 <p id="aviso" hidden>Demostración con datos de ejemplo. Lo que subas aquí se borra al recargar.</p>
 <div class="barra"><a href="#inicio" aria-label="Inicio"><img src="escudo.png" alt="Granada Baloncesto" width="64" height="64"></a>
-  <nav id="tabs" hidden aria-label="Apartados"><a href="#entrenos">Entrenos</a><a href="#muro">Muro</a><a href="#marcador">Marcador</a></nav></div>
+  <nav id="tabs" hidden aria-label="Apartados"><a href="#ranking">Ranking</a><a href="#muro">Muro</a><a href="#entrenos">Entrenos</a><a href="#duelo" class="ancho">Cara a cara</a></nav></div>
 <header id="inicio">
   <h1><span class="oculto">Entrenos </span><span id="palabra">G+B</span></h1>
   <div id="rueda" aria-hidden="true"><div class="cae"><svg class="bola" viewBox="0 0 200 200"><use href="#cuerpo" width="200" height="200"/><g id="gira"><use href="#lineas" width="200" height="200"/></g><use href="#luz" width="200" height="200"/></svg></div><i class="sombra"></i></div>
@@ -31,8 +31,9 @@
 </header>
 <main id="main" hidden>
   <div class="cinta" aria-hidden="true"><div id="cinta"></div></div>
-  <section id="entrenos"></section><section id="muro"></section><section id="marcador"></section>
+  <section id="ranking"></section><section id="muro"></section><section id="retos"></section><section id="entrenos"></section><section id="duelo"></section>
 </main>
+<button id="mas" class="pri" data-a="subir" hidden>Subir</button>
 <footer><p>Granada Baloncesto</p><div><button id="coach" class="liso" hidden>Soy el entrenador</button><button id="salir" class="liso" hidden>Cambiar de nombre</button></div></footer>
 
 <dialog id="dVer" aria-label="Foto ampliada"><button class="sec" data-cerrar>Cerrar</button><img id="vImg" alt=""><p id="vTexto"></p></dialog>
@@ -42,15 +43,28 @@
   <g class="tiro"><svg x="150" y="-110" width="100" height="100" viewBox="0 0 200 200"><use href="#cuerpo" width="200" height="200"/><use href="#lineas" width="200" height="200"/><use href="#luz" width="200" height="200"/></svg></g>
   <g class="red" fill="none" stroke="#fff" stroke-width="4"><path d="M137 198L160 320M168 206L182 324M200 209V325M232 206L218 324M263 198L240 320M137 198L182 250L168 206M168 206L200 255L232 206M232 206L218 250L263 198M146 245L182 250L160 320L200 290L240 320L218 250L254 245M182 250L200 290L218 250M160 320Q200 332 240 320"/></g>
   <path d="M135 196a65 13 0 0 0 130 0" fill="none" stroke="#ff8a00" stroke-width="10"/></svg>
-  <h2 id="canTxt"></h2><p id="canSub"></p><button class="pri" data-cerrar>Ver el muro</button></dialog>
-<dialog id="dFoto" aria-labelledby="tFoto"><form>
-  <h2 id="tFoto">Subir foto</h2>
-  <label for="fEntreno">Entrenamiento</label><select id="fEntreno" required></select>
-  <label for="fFoto">Tu foto entrenando</label><input id="fFoto" type="file" accept="image/*" required>
-  <img id="fPrevia" alt="Vista previa" hidden>
-  <label for="fTexto">Comentario (opcional)</label><input id="fTexto" maxlength="280" autocomplete="off">
-  <p class="error" role="alert"></p>
+  <h2 id="canTxt"></h2><p id="canSub"></p><button class="pri" data-cerrar>Ver el ranking</button></dialog>
+<dialog id="dSubir" aria-labelledby="tSubir"><form>
+  <h2 id="tSubir">¿Qué has hecho?</h2>
+  <fieldset><legend>Tipo de entreno</legend><div id="sTipos" class="tipos"></div></fieldset>
+  <div class="dos"><div><label for="sMin">Minutos</label><input id="sMin" type="number" inputmode="numeric" min="5" max="300" value="45" required></div><div><label for="sDia">Día</label><select id="sDia"></select></div></div>
+  <div class="dos" id="sTiros" hidden><div><label for="sMet">Tiros metidos</label><input id="sMet" type="number" inputmode="numeric" min="0" max="2000"></div><div><label for="sTir">Tiros lanzados</label><input id="sTir" type="number" inputmode="numeric" min="0" max="2000"></div></div>
+  <label for="sEntreno">¿Es un entreno del equipo?</label><select id="sEntreno"></select>
+  <label for="sArchivo" id="sArchivoL">Foto o vídeo</label><input id="sArchivo" type="file" accept="image/*,video/*"><p class="nota">Los vídeos se recortan a 30 segundos y se suben sin sonido.</p>
+  <img id="sFoto" alt="Vista previa" hidden><video id="sVideo" controls playsinline muted hidden></video>
+  <label for="sTexto">Comentario (opcional)</label><input id="sTexto" maxlength="280" autocomplete="off">
+  <p id="sPuntos" aria-live="polite"></p><p class="error" role="alert"></p>
   <div class="fila"><button type="button" class="sec" data-cerrar>Cancelar</button><button class="pri">Publicar</button></div>
+</form></dialog>
+
+<dialog id="dReto" aria-labelledby="tReto"><form>
+  <h2 id="tReto">Nuevo reto</h2>
+  <label for="rTitulo">Título</label><input id="rTitulo" maxlength="120" required autocomplete="off" placeholder="100 canastas esta semana">
+  <div class="dos"><div><label for="rMeta">Meta</label><input id="rMeta" type="number" inputmode="numeric" min="1" max="100000" required></div><div><label for="rMedida">De</label><select id="rMedida"><option value="sesiones">Entrenos</option><option value="minutos">Minutos</option><option value="canastas">Canastas</option></select></div></div>
+  <div class="dos"><div><label for="rTipo">Tipo</label><select id="rTipo"></select></div><div><label for="rPuntos">Puntos</label><input id="rPuntos" type="number" inputmode="numeric" min="0" max="500" value="30" required></div></div>
+  <div class="dos"><div><label for="rDesde">Desde</label><input id="rDesde" type="date" required></div><div><label for="rHasta">Hasta</label><input id="rHasta" type="date" required></div></div>
+  <p class="error" role="alert"></p>
+  <div class="fila"><button type="button" class="sec" data-cerrar>Cancelar</button><button class="pri">Crear</button></div>
 </form></dialog>
 
 <dialog id="dEntreno" aria-labelledby="tEntreno"><form>
@@ -71,6 +85,6 @@
   <p class="error" role="alert"></p>
   <div class="fila"><button type="button" class="sec" data-cerrar>Cancelar</button><button class="pri">Entrar</button></div>
 </form></dialog>
-<script src="config.js"></script><script src="demo.js"></script><script src="app.js"></script>
+<script src="config.js"></script><script src="puntos.js"></script><script src="demo.js"></script><script src="app.js"></script>
 </body>
 </html>
