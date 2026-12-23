@@ -378,6 +378,9 @@ enviar($("dApuesta").querySelector("form"), async () => {
   await cargar(); $("retos").scrollIntoView();
 });
 let comentando = null;
+// Con el teclado abierto, la ventana ocupa solo el hueco visible y el botón no queda debajo.
+const hueco = () => { const v = window.visualViewport, d = $("dComenta"); if (!v || !d.open) return; d.style.setProperty("--alto", v.height + "px"); d.style.setProperty("--arriba", v.offsetTop + "px"); };
+window.visualViewport?.addEventListener("resize", hueco); window.visualViewport?.addEventListener("scroll", hueco);
 function pintaComentarios() {
   const L = comentariosDe(comentando), caja = document.querySelector(`[data-coms="${comentando}"]`);
   if (caja) caja.innerHTML = resumenComentarios(comentando);
@@ -452,7 +455,7 @@ const ACC = {
   periodo: v => { periodo = v; pintar("ranking"); }, clase: v => { clase = v; pintar("ranking"); },
   reac: async (id, b) => { await rpc("gb_reaccionar", { p_codigo: codigo, p_jugadora: yo.id, p_actividad: id, p_tipo: b.dataset.t }); await recalcula(); const a = D.actividades.find(x => x.id === id); if (a) b.closest(".reac").innerHTML = reacciones(a); },
   comentar: id => { const a = D.actividades.find(x => x.id === id), d = $("dComenta"); comentando = id; d.querySelector("form").reset(); d.querySelector(".error").textContent = "";
-    $("oDe").textContent = `${C.P.get(a.jugadora).nombre}: ${TIPOS[a.tipo].toLowerCase()}, ${a.minutos} min`; d.showModal(); pintaComentarios(); },
+    $("oDe").textContent = `${C.P.get(a.jugadora).nombre}: ${TIPOS[a.tipo].toLowerCase()}, ${a.minutos} min`; d.showModal(); hueco(); pintaComentarios(); },
   borraComentario: async id => { if (!confirm("¿Borrar este comentario?")) return; await rpc("gb_borrar_comentario", { ...base(), p_entrenador: clave, p_id: id }); await recalcula(); pintaComentarios(); },
   ver: id => { const a = D.actividades.find(x => x.id === id), n = C.P.get(a.jugadora).nombre; $("vImg").src = url(a.archivo); $("vImg").alt = n + " entrenando"; $("vTexto").textContent = n + (a.texto ? ": " + a.texto : ""); $("dVer").showModal(); },
   reto: () => { const d = $("dReto"); d.querySelector("form").reset(); d.querySelector(".error").textContent = ""; $("rDesde").value = C.inicio; $("rHasta").value = mas(C.inicio, 6); d.showModal(); },
@@ -471,6 +474,21 @@ $("dCanasta").addEventListener("close", () => { periodo = "semana"; clase = "pun
 document.querySelectorAll("[data-cerrar]").forEach(b => b.onclick = () => b.closest("dialog").close());
 $("coach").onclick = () => { if (clave) { clave = null; RPE = {}; mem.del("clave"); pintar(); } else { $("cClave").value = ""; $("dCoach").querySelector(".error").textContent = ""; $("dCoach").showModal(); } };
 $("salir").onclick = () => { yo = null; mem.del("yo"); puerta(); scrollTo(0, 0); };
+
+// El móvil puede guardar la página unos minutos o tenerla abierta días: al entrar y al volver
+// se mira si hay versión nueva, y si no la hay se traen los datos recientes.
+let mirada = 0;
+async function alDia(volver) {
+  if (demo || document.hidden || Date.now() - mirada < 30000 || document.querySelector("dialog[open]")) return;
+  mirada = Date.now();
+  try {
+    const t = await (await fetch(location.pathname + location.search, { cache: "reload" })).text(), v = /app\.js\?v=(\w+)/.exec(t)?.[1];
+    if (document.querySelector("dialog[open]")) return;
+    if (v && !document.querySelector('script[src*="app.js"]').src.includes(v) && sessionStorage.getItem("gb-version") !== v) { sessionStorage.setItem("gb-version", v); return location.reload(); }
+    if (volver && yo && ![...document.querySelectorAll("video")].some(x => !x.paused)) await cargar();
+  } catch {} // Sin conexión: se queda lo que había.
+}
+document.addEventListener("visibilitychange", () => alDia(true)); addEventListener("pageshow", e => { if (e.persisted) alDia(true); }); alDia(false);
 
 $("aviso").hidden = !demo;
 { const m = new Date().getMonth(), d = new Date().getDate(); $("gorro").toggleAttribute("hidden", !(m === 11 || m === 0 && d < 8)); } // gorro de Navidad, hasta el 7 de enero
