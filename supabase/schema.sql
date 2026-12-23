@@ -69,6 +69,8 @@ create index if not exists apuestas_retada on gmasb.apuestas (retada);
 alter table gmasb.jugadoras add column if not exists foto text;
 alter table gmasb.jugadoras add column if not exists avatar text check (avatar ~ '^[0-5]-[0-5]-[0-5]-[0-5]$');
 alter table gmasb.ajustes add column if not exists foto text;
+-- Esfuerzo percibido (RPE). Solo se devuelve al entrenador, con gb_carga.
+alter table gmasb.actividades add column if not exists esfuerzo int check (esfuerzo between 1 and 10);
 alter table gmasb.actividades drop constraint if exists actividades_tipo_check;
 alter table gmasb.actividades add constraint actividades_tipo_check check (tipo in ('fuerza', 'aerobico', 'tiro', 'movilidad', 'deporte', 'pista'));
 alter table gmasb.retos drop constraint if exists retos_tipo_check;
@@ -162,8 +164,9 @@ begin
   return a;
 end $$;
 
+drop function if exists public.gb_publicar(text, text, bigint, bigint, text, int, int, int, text, date, text);
 create or replace function public.gb_publicar(p_codigo text, p_dispositivo text, p_jugadora bigint, p_entreno bigint,
-  p_tipo text, p_minutos int, p_metidos int, p_tirados int, p_texto text, p_dia date, p_archivo text) returns bigint
+  p_tipo text, p_minutos int, p_metidos int, p_tirados int, p_texto text, p_dia date, p_archivo text, p_esfuerzo int default null) returns bigint
 language plpgsql security definer set search_path = '' as $$
 declare r bigint; b bigint := 0;
 begin
@@ -172,10 +175,10 @@ begin
   if p_dia is null or p_dia not between gmasb.hoy() - 2 and gmasb.hoy() then raise exception 'dia'; end if;
   if p_entreno is not null and p_archivo is null then raise exception 'prueba'; end if;
   if p_archivo is not null then b := gmasb.usar_subida(p_archivo, p_dispositivo); end if;
-  insert into gmasb.actividades (jugadora, entreno, tipo, minutos, metidos, tirados, texto, dia, archivo, medio, bytes, dispositivo)
+  insert into gmasb.actividades (jugadora, entreno, tipo, minutos, metidos, tirados, texto, dia, archivo, medio, bytes, dispositivo, esfuerzo)
   values (p_jugadora, p_entreno, p_tipo, p_minutos, case when p_tipo = 'tiro' then p_metidos end, case when p_tipo = 'tiro' then p_tirados end,
     left(coalesce(p_texto, ''), 1000), p_dia, p_archivo,
-    case when p_archivo is null then null when p_archivo like '%.jpg' then 'foto' else 'video' end, b, gmasb.h(p_dispositivo))
+    case when p_archivo is null then null when p_archivo like '%.jpg' then 'foto' else 'video' end, b, gmasb.h(p_dispositivo), p_esfuerzo)
   returning id into r;
   return r;
 end $$;
@@ -277,6 +280,13 @@ end $$;
 create or replace function public.gb_soy_entrenador(p_entrenador text) returns boolean
 language sql stable security definer set search_path = '' as $$ select gmasb.es_entrenador(p_entrenador) $$;
 
+create or replace function public.gb_carga(p_entrenador text) returns json
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform gmasb.exige_entrenador(p_entrenador);
+  return (select coalesce(json_object_agg(id, esfuerzo), '{}') from gmasb.actividades where esfuerzo is not null);
+end $$;
+
 -- p_archivo: null = dejar la imagen que hay, '' = quitarla
 create or replace function public.gb_guardar_entreno(p_entrenador text, p_dispositivo text, p_id bigint, p_titulo text, p_fecha date,
   p_detalle text, p_enlace text, p_archivo text) returns text[]
@@ -346,6 +356,6 @@ drop policy if exists gb_borrar_papelera on storage.objects;
 create policy gb_borrar_papelera on storage.objects for delete to anon using (bucket_id = 'gmasb' and public.gb_en_papelera(name));
 
 grant execute on function public.gb_cargar, public.gb_entrar, public.gb_subida, public.gb_publicar, public.gb_reaccionar, public.gb_hecho, public.gb_retar, public.gb_responder, public.gb_moderar, public.gb_perfil, public.gb_foto_equipo,
-  public.gb_borrar_actividad, public.gb_soy_entrenador, public.gb_guardar_entreno, public.gb_guardar_reto, public.gb_borrar,
+  public.gb_borrar_actividad, public.gb_soy_entrenador, public.gb_carga, public.gb_guardar_entreno, public.gb_guardar_reto, public.gb_borrar,
   public.gb_puede_subir, public.gb_en_papelera to anon;
 notify pgrst, 'reload schema';
