@@ -1,1 +1,1 @@
-{"name": "Entrenos G+B", "short_name": "Entrenos G+B", "start_url": "./", "display": "standalone", "background_color": "#5a2791", "theme_color": "#5a2791", "icons": [{"src": "escudo.png", "sizes": "360x360", "type": "image/png"}]}
+{"name": "Entrenos G+B", "short_name": "Entrenos G+B", "display": "standalone", "background_color": "#5a2791", "theme_color": "#5a2791", "icons": [{"src": "escudo.png", "sizes": "360x360", "type": "image/png"}]}

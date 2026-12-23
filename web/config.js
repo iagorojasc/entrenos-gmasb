@@ -1,6 +1,6 @@
 // Datos del proyecto de Supabase. La clave "publishable" es pública por diseño:
 // sin el código del equipo no da acceso a nada. Vacío = modo demostración (también con ?demo).
-window.CONFIG = { url: "", key: "" };
+window.CONFIG = { url: "https://gmlhsnjzhexoerptfefd.supabase.co", key: "sb_publishable_fBCdbovDVT9QYGv2S17czg_HhOSFgIQ" };
 // Reglas de puntos. Se pueden cambiar aquí: el ranking se recalcula solo.
 window.PUNTOS = {
   actividad: 10,      // por cada entreno que subes

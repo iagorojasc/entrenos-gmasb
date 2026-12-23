@@ -7,7 +7,7 @@ const demo = !CONFIG.url || new URLSearchParams(location.search).has("demo"), pr
 const mem = { get: k => localStorage.getItem(pre + k), set: (k, v) => localStorage.setItem(pre + k, v), del: k => localStorage.removeItem(pre + k) };
 // El enlace del grupo lleva el código detrás de #, que no se envía a ningún servidor.
 const enlace = new URLSearchParams(location.hash.slice(1)).get("equipo");
-if (enlace) { mem.set("codigo", enlace); history.replaceState(null, "", location.pathname + location.search); }
+if (enlace) mem.set("codigo", enlace);
 if (!mem.get("disp")) mem.set("disp", [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join(""));
 
 const TIPOS = { fuerza: "Fuerza", aerobico: "Aeróbico", tiro: "Tiro", movilidad: "Movilidad", deporte: "Otro deporte" };
@@ -84,6 +84,9 @@ const BOLA = `<svg class="bola" viewBox="0 0 200 200" aria-hidden="true"><use hr
 const ARO = `<svg class="aro" viewBox="0 0 40 46"><path d="M8 14L13 43M20 14V44M32 14L27 43M10 26H30M12 36H28" stroke="#fff" stroke-width="2"/><path d="M3 12H37" stroke="#ff8a00" stroke-width="6" stroke-linecap="round"/></svg>`;
 const vacio = (t, p) => `<div class="vacio"><h3>${t}</h3><p>${p}</p></div>`;
 const chips = (acc, op, sel) => `<div class="chips">${Object.entries(op).map(([k, v]) => `<button data-a="${acc}" data-id="${k}" aria-pressed="${k === sel}">${v}</button>`).join("")}</div>`;
+// El código se queda en la dirección: así se puede reenviar o guardar en la pantalla de inicio.
+const fijarEnlace = () => { if (!demo && codigo) history.replaceState(null, "", location.pathname + "#equipo=" + encodeURIComponent(codigo)); };
+document.querySelector(".barra").addEventListener("click", e => { const a = e.target.closest("a"); if (a) { e.preventDefault(); $(a.getAttribute("href").slice(1)).scrollIntoView(); } });
 const mio = () => C.P.get(yo.id);
 
 const CLASES = { puntos: "Puntos", ...TIPOS, racha: "Racha", equipo: "Entrenos del equipo" };
@@ -222,7 +225,7 @@ addEventListener("scroll", () => { if (!pend) { pend = true; requestAnimationFra
 addEventListener("resize", mover); mover();
 
 async function cargar() {
-  D = await rpc("gb_cargar", base()); C = MOTOR.calcular(D, PUNTOS);
+  D = await rpc("gb_cargar", base()); C = MOTOR.calcular(D, PUNTOS); fijarEnlace();
   if (yo) yo = D.jugadoras.find(j => j.id === yo.id) || null;
   yo ? pintar() : puerta();
 }
