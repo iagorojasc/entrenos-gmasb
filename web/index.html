@@ -32,7 +32,7 @@
 </header>
 <main id="main" hidden>
   <div class="cinta" aria-hidden="true"><div id="cinta"></div></div>
-  <section id="entrenos"></section><div id="equipo" hidden></div><section id="muro"></section><section id="retos"></section><section id="ranking"></section><section id="duelo"></section>
+  <div id="metaEq"></div><section id="entrenos"></section><div id="equipo" hidden></div><section id="muro"></section><section id="retos"></section><section id="ranking"></section><section id="duelo"></section><section id="carga" hidden></section>
 </main>
 <button id="mas" class="pri" data-a="subir" hidden>Subir</button>
 <footer><p>Granada Baloncesto</p><div><button id="coach" class="liso" hidden>Soy el entrenador</button><button id="salir" class="liso" hidden>Cambiar de nombre</button></div></footer>
@@ -51,6 +51,7 @@
   <label for="sTexto">Descripción (opcional)</label><textarea id="sTexto" rows="3" maxlength="1000" placeholder="Qué has hecho, cómo ha ido…"></textarea>
   <fieldset><legend>Tipo de entreno</legend><div id="sTipos" class="tipos"></div></fieldset>
   <div class="dos"><div><label for="sMin">Minutos</label><input id="sMin" type="number" inputmode="numeric" min="5" max="300" value="45" required></div><div><label for="sDia">Día</label><select id="sDia"></select></div></div>
+  <fieldset><legend>¿Cuánto te ha costado?</legend><div id="sEsf" class="esf"></div><p class="nota">1 es muy suave y 10, a tope. Solo lo ve Iago.</p></fieldset>
   <div class="dos" id="sTiros" hidden><div><label for="sMet">Tiros metidos</label><input id="sMet" type="number" inputmode="numeric" min="0" max="2000"></div><div><label for="sTir">Tiros lanzados</label><input id="sTir" type="number" inputmode="numeric" min="0" max="2000"></div></div>
   <label for="sEntreno">¿Es un entreno del equipo?</label><select id="sEntreno"></select>
   <p class="error" role="alert"></p>
@@ -64,6 +65,8 @@
   <p class="error" role="alert"></p>
   <div class="fila pie"><button type="button" class="sec" data-cerrar>Ahora no</button><button class="pri">Guardar</button></div>
 </form></dialog>
+
+<dialog id="dResumen" aria-labelledby="tResumen"><h2 id="tResumen">Resumen de la semana</h2><div id="zChips"></div><canvas id="zCanvas" role="img" aria-label="Resumen de la semana del equipo"></canvas><p id="zNada" hidden>En esa semana nadie ha subido entrenos.</p><div class="fila"><button class="sec" data-cerrar>Cerrar</button><button class="pri" data-a="compartirResumen">Compartir</button></div></dialog>
 
 <dialog id="dApuesta" aria-labelledby="tApuesta"><form>
   <h2 id="tApuesta">Retar a alguien</h2>

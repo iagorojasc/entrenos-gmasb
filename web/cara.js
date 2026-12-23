@@ -67,5 +67,23 @@ window.CARA = (() => {
     if (E.sin.length) { const y = YB + 78; letra("Aún en la salida", 18, y, "700 13px", "#dccbf0", "left"); E.sin.forEach((x, i) => { const px = 40 + i % 6 * 56, py = y + 30 + Math.floor(i / 6) * 62; ficha(x, px, py, 17); letra(corto(x.nombre, E.nombres), px, py + 30, "700 11px", "#fff"); }); }
     letra("Granada Baloncesto", W - 18, E.alto - 12, "700 11px", "#dccbf0", "right");
   }
-  return { PARTES, dibujo, sinFoto, azar, uri, prepara, pinta };
+  // ---------- Resumen de la semana, 1080 x 1350 ----------
+  async function resumen(cv, R) {
+    const Z = 3, H = 450; cv.width = W * Z; cv.height = H * Z; const c = cv.getContext("2d"); c.setTransform(Z, 0, 0, Z, 0, 0);
+    const [esc, im] = await Promise.all([cargaImg("escudo.png"), R.mvp ? cargaImg(R.mvp.img).then(i => i || cargaImg(sinFoto(R.mvp.j))) : null, document.fonts.load("900 30px Archivo").catch(() => {}), document.fonts.load("700 12px Archivo").catch(() => {})]);
+    // Reduce la letra hasta que el texto quepa.
+    const t = (s, x, y, peso, px, col, ancho = 320, al = "left") => { do c.font = `${peso} ${px}px Archivo, sans-serif`; while (c.measureText(s).width > ancho && px-- > 9); c.textAlign = al; c.fillStyle = col; c.fillText(s, x, y); };
+    const caja = (x, y, w, h, r, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+    c.fillStyle = "#5a2791"; c.fillRect(0, 0, W, H); c.fillStyle = "#ffffff0d"; c.font = "900 190px Archivo, sans-serif"; c.textAlign = "left"; c.fillText("G+B", 60, 190);
+    t("La semana del equipo", 20, 44, 900, 26, "#fff", 262); t(R.titulo, 20, 64, 700, 13, "#ffb14d", 262); if (esc) { c.save(); c.beginPath(); c.arc(318, 40, 25, 0, 7); c.clip(); c.drawImage(esc, 292, 14, 52, 52); c.restore(); }
+    c.save(); c.beginPath(); c.arc(76, 142, 52, 0, 7); c.fillStyle = "#7b55a5"; c.fill(); c.clip();
+    if (im) { const w = im.naturalWidth || 200, h = im.naturalHeight || 200, l = Math.min(w, h); c.drawImage(im, (w - l) / 2, (h - l) / 2, l, l, 24, 90, 104, 104); } c.restore();
+    c.beginPath(); c.arc(76, 142, 52, 0, 7); c.lineWidth = 5; c.strokeStyle = "#ff8a00"; c.stroke();
+    t("MVP", 146, 122, 900, 17, "#ffb14d"); t(R.mvpNombre, 146, 149, 900, 25, "#fff", 196); t(R.mvpPuntos + " puntos", 146, 171, 700, 15, "#eadcfb", 196);
+    caja(20, 212, 320, 74, 18, "#210a3b"); t(`${R.sesiones} de ${R.meta} sesiones`, 34, 240, 900, 20, "#fff", 190); t(R.sesiones >= R.meta ? "¡Conseguido!" : R.acabada ? `Faltaron ${R.meta - R.sesiones}` : `Faltan ${R.meta - R.sesiones}`, 326, 239, 700, 13, "#ffb14d", 96, "right");
+    caja(34, 254, 292, 16, 8, "#5a2791"); const q = Math.min(1, R.sesiones / R.meta); if (q) caja(34, 254, Math.max(16, 292 * q), 16, 8, "#ff8a00");
+    [[R.minutos.toLocaleString("es-ES"), "minutos"], [R.racha, "días, mejor racha"], [R.activas, R.activas === 1 ? "persona activa" : "personas activas"]].forEach(([n, l], i) => { const x = 72 + i * 108; t(String(n), x, 330, 900, 34, "#fff", 100, "center"); t(l, x, 347, 700, 11, "#eadcfb", 100, "center"); });
+    t(R.lineas.titulo, 20, 380, 900, 15, "#ffb14d"); R.lineas.l.slice(0, 3).forEach((s, i) => t(s, 20, 399 + i * 17, 700, 13, "#fff"));
+  }
+  return { resumen, PARTES, dibujo, sinFoto, azar, uri, prepara, pinta };
 })();

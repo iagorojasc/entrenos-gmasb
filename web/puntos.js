@@ -19,8 +19,8 @@ window.MOTOR = (() => {
       porAct.set(a.id, p); ev.push({ dia: a.dia, p });
     }
     // Un día de descanso no rompe la racha; dos sí.
-    let racha = 0, mejor = 0, ant = null;
-    for (const d of dias.keys()) { racha = ant && dif(ant, d) <= 2 ? racha + 1 : 1; ant = d; mejor = Math.max(mejor, racha); if (racha >= 3) ev.push({ dia: d, p: R.racha }); }
+    const rachas = new Map(); let racha = 0, mejor = 0, ant = null;
+    for (const d of dias.keys()) { racha = ant && dif(ant, d) <= 2 ? racha + 1 : 1; ant = d; rachas.set(d, racha); mejor = Math.max(mejor, racha); if (racha >= 3) ev.push({ dia: d, p: R.racha }); }
     if (!ant || dif(ant, D.hoy) > 2) racha = 0;
     const retos = new Map();
     for (const r of D.retos) {
@@ -33,7 +33,7 @@ window.MOTOR = (() => {
     for (const x of D.apuestas) if (x.estado === "resuelta" && (x.reta === id || x.retada === id)) { const g = x.ganadora === id; if (g) ganados++; ev.push({ dia: x.dia, p: g ? x.puntos : -x.puntos }); }
     // "marcados": publicados o marcados con el botón de hecho. El botón solo no da puntos.
     const marcados = new Set([...hechos, ...D.hechos.filter(x => x.jugadora === id).map(x => x.entreno)]);
-    return { id, A, porAct, hechos, marcados, racha, mejor, retos, ganados, puntos: (a = "0", b = "9") => suma(ev.filter(e => e.dia >= a && e.dia <= b), e => e.p) };
+    return { id, A, porAct, hechos, marcados, racha, mejor, rachas, retos, ganados, puntos: (a = "0", b = "9") => suma(ev.filter(e => e.dia >= a && e.dia <= b), e => e.p) };
   }
 
   function calcular(D, R) {
@@ -45,6 +45,12 @@ window.MOTOR = (() => {
     }
     return { P, mvps, inicio: esta };
   }
+  // Resumen de la semana que empieza en "ini". Cuentan las sesiones que puntúan.
+  function resumen(C, D, ini) {
+    const fin = mas(ini, 6), en = d => d >= ini && d <= fin, P = [...C.P.values()].map(p => ({ p, A: p.A.filter(a => en(a.dia) && p.porAct.get(a.id) > 0), n: p.puntos(ini, fin), racha: Math.max(0, ...[...p.rachas].filter(x => en(x[0])).map(x => x[1])) }));
+    const top = P.filter(x => x.n > 0).sort((a, b) => b.n - a.n), mr = Math.max(0, ...P.map(x => x.racha));
+    return { ini, sesiones: suma(P, x => x.A.length), minutos: suma(P, x => suma(x.A, a => a.minutos)), activas: P.filter(x => x.A.length).length, top, mvp: top.filter(x => x.n === top[0].n).map(x => x.p), racha: mr, retos: D.apuestas.filter(x => x.estado === "resuelta" && en(x.dia)) };
+  }
   function medallas(p, D) {
     const semanas = new Map(); p.A.forEach(a => { if (a.tipo === "fuerza" || a.tipo === "aerobico") { const l = semana(a.dia); semanas.set(l, (semanas.get(l) || new Set()).add(a.tipo)); } });
     const n = p.A.length, hibrida = Math.max(0, ...[...semanas.values()].map(s => s.size));
@@ -53,5 +59,5 @@ window.MOTOR = (() => {
       ["Hybrid athlete", "Fuerza y aeróbico en la misma semana", hibrida, 2], ["MVP", "Gana una semana", p.mvp, 1],
       ["Al día", "Sube todos los entrenos del equipo", D.entrenos.filter(e => p.hechos.has(e.id)).length, Math.max(1, D.entrenos.length)], ["Retadora", "Completa 3 retos del equipo", [...p.retos.values()].filter(r => r.hecho).length, 3]];
   }
-  return { calcular, medallas, mas, dif, semana, suma };
+  return { calcular, resumen, medallas, mas, dif, semana, suma };
 })();

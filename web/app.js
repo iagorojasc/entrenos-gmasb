@@ -13,10 +13,10 @@ if (!mem.get("disp")) mem.set("disp", [...crypto.getRandomValues(new Uint8Array(
 const TIPOS = { fuerza: "Fuerza", aerobico: "Aeróbico", tiro: "Tiro", movilidad: "Movilidad", deporte: "Otro deporte", pista: "Pista presencial" };
 const REAC = { gusta: ["❤️", "Me gusta"], vamos: ["🔥", "¡Vamos!"], bestia: ["💪", "Bestia"], triple: ["🎯", "Triple"] };
 let codigo = demo ? "demo" : mem.get("codigo"), yo = null, clave = mem.get("clave"), editando = null, filtro = false, tope = 12, topeE = 8, periodo = "semana", clase = "puntos", rival = null;
-let D = { entrenos: [], jugadoras: [], actividades: [], retos: [], reacciones: [], hechos: [], apuestas: [] }, C = null;
+let D = { entrenos: [], jugadoras: [], actividades: [], retos: [], reacciones: [], hechos: [], apuestas: [] }, C = null, RPE = {};
 
 // ---------- Servidor ----------
-const MENSAJES = { codigo_equipo: "Ese código de equipo no es correcto.", codigo_entrenador: "La clave del entrenador no es correcta.", nombre: "Escribe tu nombre y apellido.", archivo: "No se ha podido subir la foto o el vídeo. Prueba con otro.", enlace: "El enlace tiene que empezar por https://", titulo: "Falta el título.", prueba: "Para que cuente un entreno del equipo hace falta una foto o un vídeo.", dia: "Solo puedes subir entrenos de hoy, ayer o anteayer.", apuesta: "Escribe la apuesta y pon entre 1 y 50 puntos.", reto: "Ese reto ya ha cambiado. Recarga la página.", permiso: "Solo puedes borrar lo que has subido tú desde este móvil." };
+const MENSAJES = { codigo_equipo: "Ese código de equipo no es correcto.", codigo_entrenador: "La clave del entrenador no es correcta.", nombre: "Escribe tu nombre y apellido.", archivo: "No se ha podido subir la foto o el vídeo. Prueba con otro.", enlace: "El enlace tiene que empezar por https://", titulo: "Falta el título.", prueba: "Para que cuente un entreno del equipo hace falta una foto o un vídeo.", dia: "Solo puedes subir entrenos de hoy, ayer o anteayer.", apuesta: "Escribe la apuesta y pon entre 1 y 50 puntos.", esfuerzo: "Marca cuánto te ha costado, del 1 al 10.", reto: "Ese reto ya ha cambiado. Recarga la página.", permiso: "Solo puedes borrar lo que has subido tú desde este móvil." };
 const cab = { apikey: CONFIG.key };
 async function pide(ruta, o) {
   let r; try { r = await fetch(CONFIG.url + ruta, o); } catch { throw Error("No hay conexión. Inténtalo otra vez."); }
@@ -148,7 +148,7 @@ const abiertos = new Map();
 const VISTAS = {
   heroe() {
     const p = mio(), n = p.puntos(C.inicio);
-    return `<div class="saluda"><div class="hola"><button data-a="perfil" aria-label="Cambiar mi foto">${cara(p, 72)}<span>Cambiar</span></button><h2>Hola, ${esc(yo.nombre.split(" ")[0])}</h2></div><p>${persecucion()}</p>${D.apuestas.filter(x => x.retada === yo.id && x.estado === "pendiente").map(x => `<div class="aviso-reto"><p><b>${esc(C.P.get(x.reta).nombre)} te reta por ${+x.puntos} puntos</b>${esc(x.texto)}</p><div class="fila"><button class="pri" data-a="acepta" data-id="${+x.id}">Acepto</button><button class="liso" data-a="rechaza" data-id="${+x.id}">Paso</button></div></div>`).join("")}<div class="fila"><button class="pri" data-a="irEntrenos">Ver entrenos</button><button class="sec" data-a="subir">Subir el mío</button></div></div>
+    return `<div class="saluda"><div class="hola"><button data-a="perfil" aria-label="Cambiar mi foto">${cara(p, 72)}<span>Cambiar</span></button><h2>Hola, ${esc(yo.nombre.split(" ")[0])}</h2></div><p>${persecucion()}</p>${D.apuestas.filter(x => x.retada === yo.id && x.estado === "pendiente").map(x => `<div class="aviso-reto"><p><b>${esc(C.P.get(x.reta).nombre)} te reta por ${+x.puntos} puntos</b>${esc(x.texto)}</p><div class="fila"><button class="pri" data-a="acepta" data-id="${+x.id}">Acepto</button><button class="liso" data-a="rechaza" data-id="${+x.id}">Paso</button></div></div>`).join("")}<div class="fila"><button class="pri" data-a="irEntrenos">Ver entrenos</button><button class="sec" data-a="subir">Subir el mío</button>${clave ? `<button class="liso" data-a="irCarga">Ver la carga</button>` : ""}</div></div>
       <dl class="cuenta"><div><dd>${n}</dd><dt>puntos esta semana</dt></div><div><dd>${p.racha}</dd><dt>${p.racha === 1 ? "día" : "días"} de racha</dt></div></dl>`;
   },
   cinta() {
@@ -165,11 +165,11 @@ const VISTAS = {
       ${clave ? `<button class="liso" data-a="borraJugadora" data-id="${+x.p.id}">Quitar del equipo</button>` : ""}</article>`; };
     return `<div class="cab"><h2>Ranking</h2>${fijo ? "" : chips("periodo", { semana: "Esta semana", temporada: "Temporada" }, periodo)}</div>${chips("clase", CLASES, clase)}
       ${podio.length ? `<ol class="podio">${podio.map((x, i) => `<li class="p${i + 1}">${cara(x.p, 64)}<b>${esc(x.p.nombre)}</b>${i ? "" : BOLA}<div style="--h:${Math.max(.35, x.n / max)}"><strong>${x.pos}</strong><span>${x.n} ${unidad(x.n)}</span></div></li>`).join("")}</ol>` : vacio("Nadie ha sumado todavía", "El primer entreno que subas te pone líder.")}
-      ${podio.length ? `<div class="fila centro"><button class="pri" data-a="compartir">Compartir por WhatsApp</button></div>` : ""}
+      ${podio.length ? `<div class="fila centro"><button class="pri" data-a="compartir">Compartir por WhatsApp</button><button class="sec res" data-a="resumen">Resumen de la semana</button></div>` : `<div class="fila centro"><button class="sec res" data-a="resumen">Resumen de la semana</button></div>`}
       ${clase === "puntos" ? `<div class="camino"><canvas id="camino" role="img" aria-label="Camino de puntos. Las posiciones están en la lista de abajo."></canvas><button class="pri" data-a="compartirCamino">Compartir el camino</button></div>` : ""}
       ${L.map(fila).join("")}
       ${C.mvps.length ? `<h3 class="sub">MVP de cada semana</h3><ul class="mvps">${C.mvps.slice(0, 8).map(m => `<li>${BOLA}<div><b>${m.nombres.map(esc).join(" y ")}</b><span>Semana del ${new Date(m.inicio + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long" })}, ${m.puntos} puntos</span></div></li>`).join("")}</ul>` : ""}
-      <details class="reglas"><summary>Cómo se suman puntos</summary><ul><li>${R.actividad} puntos por entreno, más ${R.cada5min} por cada 5 minutos, hasta ${R.maxMinutos} minutos.</li><li>${R.prueba} más si lleva foto o vídeo.</li><li>Los entrenos del equipo y la pista presencial valen el doble.</li><li>El botón de «hecho» no da puntos: se suman al subirlo con foto o vídeo.</li><li>En los retos entre jugadoras, la ganadora suma los puntos apostados y la otra los pierde.</li><li>La semana va de miércoles a miércoles: el ranking semanal empieza de cero cada miércoles a las 00:00.</li><li>${R.racha} más por día desde el tercero de racha. Un día de descanso no la rompe; dos, sí.</li><li>Los puntos de cada reto que completes.</li><li>Puntúan ${R.maxAlDia} entrenos al día como máximo. Descansar también es entrenar.</li></ul></details>`;
+      <details class="reglas"><summary>Cómo se suman puntos</summary><ul><li>${R.actividad} puntos por entreno, más ${R.cada5min} por cada 5 minutos, hasta ${R.maxMinutos} minutos.</li><li>${R.prueba} más si lleva foto o vídeo.</li><li>Los entrenos del equipo y la pista presencial valen el doble.</li><li>El botón de «hecho» no da puntos: se suman al subirlo con foto o vídeo.</li><li>En los retos entre jugadoras, la ganadora suma los puntos apostados y la otra los pierde.</li><li>Para la meta del equipo cuentan las sesiones que puntúan.</li><li>La semana va de miércoles a miércoles: el ranking semanal empieza de cero cada miércoles a las 00:00.</li><li>${R.racha} más por día desde el tercero de racha. Un día de descanso no la rompe; dos, sí.</li><li>Los puntos de cada reto que completes.</li><li>Puntúan ${R.maxAlDia} entrenos al día como máximo. Descansar también es entrenar.</li></ul></details>`;
   },
   muro() {
     const J = new Map(D.jugadoras.map(j => [j.id, j])), E = new Map(D.entrenos.map(e => [e.id, e]));
@@ -214,6 +214,20 @@ const VISTAS = {
         ${/^https?:\/\//.test(e.enlace) ? `<a class="sec" href="${esc(e.enlace)}" target="_blank" rel="noopener">Ver vídeo o PDF</a>` : ""}
         ${clave ? `<button class="liso" data-a="editar" data-id="${+e.id}">Editar</button><button class="liso" data-a="borraEntreno" data-id="${+e.id}">Borrar</button>` : ""}</div></div></details>`; }).join("") + (L.length > topeE ? `<button class="sec mas" data-a="masEntrenos">Ver ${L.length - topeE} más</button>` : "")
         || (D.entrenos.length ? vacio("Los tienes todos hechos", "Cuando haya uno nuevo, saldrá aquí.") : vacio("Todavía no hay entrenamientos", clave ? "Añade el primero con el botón de arriba." : "Cuando el entrenador suba el primero, aparecerá aquí.")));
+  },
+  metaEq() {
+    const R = MOTOR.resumen(C, D, C.inicio), m = PUNTOS.metaSesiones, q = MOTOR.dif(D.hoy, mas(C.inicio, 7)), ya = R.sesiones >= m;
+    return `<h2><b>${R.sesiones}</b> de ${m} sesiones</h2><p>${ya ? "¡Meta del equipo conseguida! Todo lo que venga ahora es propina." : `Es la meta del equipo para esta semana. ${q === 1 ? "Hoy es el último día" : `Quedan ${q} días`}.`}</p>
+      <div class="bolas" aria-hidden="true">${Array.from({ length: m }, (_, i) => i < R.sesiones ? BOLA : "<i></i>").join("")}</div><p><b>${R.activas} de ${D.jugadoras.length}</b> ya ${R.activas === 1 ? "ha" : "han"} sumado esta semana.</p>`;
+  },
+  carga() {
+    $("carga").hidden = !clave; if (!clave) return "";
+    const S = [0, -7, -14].map(d => mas(C.inicio, d)), dat = (p, ini) => { const A = p.A.filter(a => a.dia >= ini && a.dia <= mas(ini, 6)), B = A.filter(a => RPE[a.id]), min = suma(B, a => a.minutos), ua = suma(B, a => a.minutos * RPE[a.id]); return { n: A.length, min: suma(A, a => a.minutos), ua, rpe: min ? (ua / min).toFixed(1).replace(".", ",") : "–", sin: A.length - B.length }; };
+    const L = [...C.P.values()].map(p => ({ p, s: S.map(i => dat(p, i)), ult: p.A.at(-1)?.dia })).sort((a, b) => b.s[0].ua - a.s[0].ua || a.p.nombre.localeCompare(b.p.nombre, "es")), max = Math.max(1, ...L.flatMap(x => x.s.map(y => y.ua)));
+    return `<div class="cab"><h2>Carga</h2><p>Solo la ves tú. Carga = minutos × esfuerzo.</p></div>` + L.map(({ p, s: [a, b, c], ult }) => { const d = ult ? MOTOR.dif(ult, D.hoy) : null;
+      return `<article class="car"><h3>${cara(p, 40)} ${esc(p.nombre)}</h3><p class="ult ${d === null || d > 3 ? "ojo" : ""}">${d === null ? "Todavía no ha subido nada" : d === 0 ? "Último entreno: hoy" : d === 1 ? "Último entreno: ayer" : `Lleva ${d} días sin subir`}</p>
+        <dl><div><dd>${a.ua}</dd><dt>carga</dt></div><div><dd>${a.n}</dd><dt>${a.n === 1 ? "sesión" : "sesiones"}</dt></div><div><dd>${a.min}</dd><dt>minutos</dt></div><div><dd>${a.rpe}</dd><dt>esfuerzo medio</dt></div></dl>
+        <div class="sem">${[["Esta semana", a], ["La pasada", b], ["Hace dos", c]].map(([t, x]) => `<span>${t}</span><i><u style="width:${x.ua / max * 100}%"></u></i><b>${x.ua}</b>`).join("")}</div>${a.sin ? `<p class="nota">${pl(a.sin, "sesión", "sesiones")} sin esfuerzo anotado, fuera de la carga.</p>` : ""}</article>`; }).join("");
   },
   equipo() {
     $("equipo").hidden = !D.foto && !clave;
@@ -282,8 +296,12 @@ let pend = false;
 addEventListener("scroll", () => { if (!pend) { pend = true; requestAnimationFrame(() => { pend = false; mover(); }); } }, { passive: true });
 addEventListener("resize", mover); mover();
 
+async function recalcula() {
+  const [d, c] = await Promise.all([rpc("gb_cargar", base()), clave ? rpc("gb_carga", { p_entrenador: clave }).catch(e => { if (e.cod === "codigo_entrenador") { clave = null; mem.del("clave"); } return {}; }) : {}]);
+  D = d; RPE = c || {}; C = MOTOR.calcular(D, PUNTOS);
+}
 async function cargar() {
-  D = await rpc("gb_cargar", base()); C = MOTOR.calcular(D, PUNTOS); fijarEnlace();
+  await recalcula(); fijarEnlace();
   if (yo) yo = D.jugadoras.find(j => j.id === yo.id) || null;
   yo ? pintar() : puerta();
 }
@@ -323,17 +341,19 @@ enviar(fSub, async b => {
   const n = nueva(), f = $("sArchivo").files[0], antes = tabla("semana", "puntos"), pAntes = mio().puntos(), pos = l => l.find(x => x.p.id === yo.id).pos;
   if (n.tipo === "tiro" && (n.metidos > n.tirados)) throw Error("No puedes meter más tiros de los que has tirado.");
   if (n.entreno && !f) throw Error(MENSAJES.prueba);
+  const esf = +fSub.elements.esfuerzo.value; if (!esf) throw Error(MENSAJES.esfuerzo);
   let archivo = null;
   if (f) {
     const blob = f.type.startsWith("video") ? await reducirVideo(f, p => b.textContent = `Preparando el vídeo, ${p} %`) : await reducirFoto(f);
     b.textContent = "Subiendo…"; archivo = await subir(blob);
   }
   const t = n.tipo === "tiro" && n.tirados > 0;
-  await rpc("gb_publicar", { ...base(), p_jugadora: yo.id, p_entreno: n.entreno, p_tipo: n.tipo, p_minutos: n.minutos, p_metidos: t ? n.metidos : null, p_tirados: t ? n.tirados : null, p_texto: $("sTexto").value.trim(), p_dia: n.dia, p_archivo: archivo });
+  await rpc("gb_publicar", { ...base(), p_jugadora: yo.id, p_entreno: n.entreno, p_tipo: n.tipo, p_minutos: n.minutos, p_metidos: t ? n.metidos : null, p_tirados: t ? n.tirados : null, p_texto: $("sTexto").value.trim(), p_dia: n.dia, p_archivo: archivo, p_esfuerzo: esf });
   await cargar();
   const ahora = tabla("semana", "puntos"), mia = ahora.find(x => x.p.id === yo.id), pasadas = antes.filter(x => x.pos < pos(antes) && ahora.find(y => y.p.id === x.p.id)?.n < mia.n).map(x => x.p.nombre);
   $("canTxt").textContent = `¡Canasta! +${mio().puntos() - pAntes} puntos`;
   $("canSub").textContent = pasadas.length ? `Has adelantado a ${pasadas.join(", ")}.` : persecucionTexto();
+  { const s = MOTOR.resumen(C, D, C.inicio).sesiones, m = PUNTOS.metaSesiones; $("canSub").textContent += s >= m ? " ¡Meta del equipo conseguida!" : ` El equipo lleva ${s} de ${m} sesiones.`; }
   $("dCanasta").showModal();
 });
 const persecucionTexto = () => { const t = document.createElement("template"); t.innerHTML = persecucion(); return t.content.textContent; };
@@ -362,17 +382,34 @@ enviar($("dReto").querySelector("form"), async () => {
 enviar($("dCoach").querySelector("form"), async () => {
   const c = $("cClave").value.trim();
   if (!await rpc("gb_soy_entrenador", { p_entrenador: c })) throw Error(MENSAJES.codigo_entrenador);
-  clave = c; mem.set("clave", c); pintar(); $("entrenos").scrollIntoView();
+  clave = c; mem.set("clave", c); await cargar(); $("entrenos").scrollIntoView();
 });
 $("rTipo").innerHTML = `<option value="">Cualquiera</option>` + Object.entries(TIPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
 $("sTipos").innerHTML = Object.entries(TIPOS).map(([k, v], i) => `<label><input type="radio" name="tipo" value="${k}" ${i ? "" : "checked"}><span>${v}</span></label>`).join("");
+
+$("sEsf").innerHTML = Array.from({ length: 10 }, (_, i) => `<label><input type="radio" name="esfuerzo" value="${i + 1}"><span>${i + 1}</span></label>`).join("");
+
+// ---------- Resumen semanal ----------
+let sResumen = "pasada";
+async function pintaResumen() {
+  const ini = sResumen === "pasada" ? mas(C.inicio, -7) : C.inicio, R = MOTOR.resumen(C, D, ini), m = R.mvp[0], nom = id => C.P.get(id).nombre.split(" ")[0], hay = !!m;
+  $("zChips").innerHTML = chips("semanaResumen", { pasada: "Semana pasada", esta: "Esta semana" }, sResumen);
+  $("zCanvas").hidden = !hay; $("zNada").hidden = hay; $("dResumen").querySelector(".pri").hidden = !hay; if (!hay) return;
+  await CARA.resumen($("zCanvas"), { ...R, titulo: `Del ${corta(ini)} al ${corta(mas(ini, 7))}`, meta: PUNTOS.metaSesiones, acabada: ini < C.inicio, mvp: { j: m, img: m.foto ? url(m.foto) : CARA.sinFoto(m) }, mvpNombre: R.mvp.map(x => R.mvp.length > 1 ? x.nombre.split(" ")[0] : x.nombre).join(" y "), mvpPuntos: R.top[0].n,
+    lineas: R.retos.length ? { titulo: "Retos ganados", l: R.retos.map(x => `${nom(x.ganadora)} le gana ${x.puntos} puntos a ${nom(x.ganadora === x.reta ? x.retada : x.reta)}`) } : { titulo: "Las primeras", l: R.top.slice(0, 3).map((x, i) => `${R.top.findIndex(y => y.n === x.n) + 1}. ${x.p.nombre}: ${x.n} puntos`) } });
+}
+async function compartirImagen(cv, nombre) {
+  const b = await new Promise(ok => cv.toBlob(ok, "image/png")), f = b && new File([b], nombre, { type: "image/png" });
+  if (!f) throw Error("No se ha podido crear la imagen.");
+  if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (e) { if (e.name !== "AbortError") throw Error("No se ha podido compartir."); } }
+  else { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+}
 
 const borrar = (que, t) => id => confirm(t + " No se puede deshacer.") && rpc("gb_borrar", { p_entrenador: clave, p_que: que, p_id: id }).then(limpiar).then(cargar);
 function textoRanking() {
   const L = tabla().filter(x => x.n > 0).slice(0, 5), t = clase === "racha" || clase === "equipo" ? CLASES[clase] : `${CLASES[clase]}, ${periodo === "semana" ? "esta semana" : "temporada"}`;
   return `Ranking G+B (${t})\n` + L.map(x => `${x.pos}. ${x.p.nombre}: ${x.n} ${unidad(x.n)}`).join("\n") + `\n\n¿Quién la alcanza? ${location.href}`;
 }
-const recalcula = async () => { D = await rpc("gb_cargar", base()); C = MOTOR.calcular(D, PUNTOS); };
 const ACC = {
   perfil: () => abrirPerfil(),
   retar: id => {
@@ -386,13 +423,11 @@ const ACC = {
   hecho: async (id, b) => { const si = b.getAttribute("aria-pressed") !== "true"; b.disabled = true; abiertos.set(id, true);
     try { await rpc("gb_hecho", { p_codigo: codigo, p_jugadora: yo.id, p_entreno: id, p_hecho: si }); await recalcula(); } finally { b.disabled = false; } pintar("entrenos", "ranking"); },
   lamina: id => { const e = D.entrenos.find(x => x.id === id); $("vImg").src = url(e.archivo); $("vImg").alt = "Ficha: " + e.titulo; $("vTexto").textContent = e.titulo; $("dVer").showModal(); },
-  compartirCamino: async () => {
-    if (!eCamino) return; const cv = document.createElement("canvas"); CARA.pinta(cv, eCamino);
-    const b = await new Promise(ok => cv.toBlob(ok, "image/png")), f = b && new File([b], "camino-gb.png", { type: "image/png" });
-    if (!f) throw Error("No se ha podido crear la imagen.");
-    if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (e) { if (e.name !== "AbortError") throw Error("No se ha podido compartir."); } }
-    else { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
-  },
+  compartirCamino: async () => { if (!eCamino) return; const cv = document.createElement("canvas"); CARA.pinta(cv, eCamino); await compartirImagen(cv, "camino-gb.png"); },
+  resumen: async () => { sResumen = MOTOR.resumen(C, D, mas(C.inicio, -7)).mvp.length ? "pasada" : "esta"; $("dResumen").showModal(); await pintaResumen(); },
+  semanaResumen: async v => { sResumen = v; await pintaResumen(); },
+  compartirResumen: () => compartirImagen($("zCanvas"), "semana-gb.png"),
+  irCarga: () => $("carga").scrollIntoView(),
   compartir: async () => {
     const text = textoRanking();
     if (navigator.share) { try { await navigator.share({ text }); } catch (e) { if (e.name !== "AbortError") throw Error("No se ha podido compartir."); } }
@@ -417,7 +452,7 @@ $("equipo").addEventListener("change", async e => { const f = e.target.files?.[0
 $("entrenos").addEventListener("toggle", e => abiertos.set(+e.target.dataset.e, e.target.open), true);
 $("dCanasta").addEventListener("close", () => { periodo = "semana"; clase = "puntos"; pintar("ranking"); $("ranking").scrollIntoView(); });
 document.querySelectorAll("[data-cerrar]").forEach(b => b.onclick = () => b.closest("dialog").close());
-$("coach").onclick = () => { if (clave) { clave = null; mem.del("clave"); pintar(); } else { $("cClave").value = ""; $("dCoach").querySelector(".error").textContent = ""; $("dCoach").showModal(); } };
+$("coach").onclick = () => { if (clave) { clave = null; RPE = {}; mem.del("clave"); pintar(); } else { $("cClave").value = ""; $("dCoach").querySelector(".error").textContent = ""; $("dCoach").showModal(); } };
 $("salir").onclick = () => { yo = null; mem.del("yo"); puerta(); scrollTo(0, 0); };
 
 $("aviso").hidden = !demo;

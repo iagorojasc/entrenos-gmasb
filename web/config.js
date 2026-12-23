@@ -9,5 +9,6 @@ window.PUNTOS = {
   prueba: 5,          // si lleva foto o vídeo
   doble: 2,           // los entrenos del equipo y la pista presencial valen el doble
   racha: 3,           // extra por cada día activo a partir del tercero seguido
+  metaSesiones: 40,   // meta del equipo: sesiones entre todas cada semana
   maxAlDia: 2         // entrenos por día que puntúan (los del equipo siempre puntúan)
 };
