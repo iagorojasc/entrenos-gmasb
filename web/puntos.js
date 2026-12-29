@@ -14,7 +14,7 @@ window.MOTOR = (() => {
     for (const a of A) {
       const n = (dias.get(a.dia) || 0) + 1, vez = a.entreno + " " + semana(a.dia), nuevo = a.entreno && !vistos.has(vez); dias.set(a.dia, n);
       let p = 0;
-      if (n <= R.maxAlDia || nuevo) p = ((a.tipo === "paseo" ? R.paseo : R.actividad) + Math.floor(Math.min(a.minutos, R.maxMinutos) / 5) * R.cada5min + (a.archivo ? R.prueba : 0)) * (a.entreno || a.tipo === "pista" ? R.doble : 1);
+      if (n <= R.maxAlDia || nuevo) p = ((a.tipo === "paseo" ? R.paseo : R.actividad) + Math.floor(Math.min(a.minutos, R.maxMinutos) / (a.tipo === "paseo" ? R.paseoCada : 5)) * R.cada5min + (a.archivo ? R.prueba : 0)) * (a.entreno || a.tipo === "pista" ? R.doble : 1);
       // La meta del equipo lleva su propio tope diario: pista y paseos ni cuentan ni gastan hueco.
       if (!R.noMeta.includes(a.tipo)) { const k = (diasMeta.get(a.dia) || 0) + 1; diasMeta.set(a.dia, k); if (k <= R.maxAlDia || nuevo) meta.add(a.id); }
       if (nuevo) { hechos.add(a.entreno); vistos.add(vez); }

@@ -4,7 +4,8 @@ window.CONFIG = { url: "https://gmlhsnjzhexoerptfefd.supabase.co", key: "sb_publ
 // Reglas de puntos. Se pueden cambiar aquí: el ranking se recalcula solo.
 window.PUNTOS = {
   actividad: 10,      // por cada entreno que subes
-  paseo: 5,           // los paseos y la actividad moderada valen algo menos
+  paseo: 5,           // los paseos y la actividad moderada valen menos: estos puntos...
+  paseoCada: 8,       // ...más 1 por cada 8 minutos, en vez de cada 5
   cada5min: 1,        // por cada 5 minutos...
   maxMinutos: 60,     // ...hasta este tope por entreno
   prueba: 5,          // si lleva foto o vídeo
