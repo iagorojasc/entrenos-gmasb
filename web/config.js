@@ -10,5 +10,6 @@ window.PUNTOS = {
   doble: 2,           // los entrenos del equipo y la pista presencial valen el doble
   racha: 3,           // extra por cada día activo a partir del tercero seguido
   metaSesiones: 40,   // meta del equipo: sesiones entre todas cada semana
+  noMeta: ["pista", "paseo"], // suman puntos, pero no cuentan para esa meta
   maxAlDia: 2         // entrenos por día que puntúan (los del equipo siempre puntúan)
 };

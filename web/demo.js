@@ -17,7 +17,7 @@ window.DEMO = (() => {
   D.retos[0].hasta = mas(D.retos[0].desde, 6);
   for (let d = 24; d >= 0; d--) for (const j of D.jugadoras) {
     if (az(10) > 7 - j.id) continue;
-    const tipo = ["fuerza", "aerobico", "tiro", "movilidad", "deporte", "pista"][az(6)], ti = 40 + az(80), id = ++sig, foto = az(3) > 0;
+    const tipo = ["fuerza", "aerobico", "tiro", "movilidad", "deporte", "pista", "paseo"][az(7)], ti = 40 + az(80), id = ++sig, foto = az(3) > 0;
     if (foto) archivos.set(id + ".jpg", dibujo(id));
     D.actividades.unshift({ id, jugadora: j.id, entreno: foto && d < 7 && az(2) ? 1 + az(3) : null, tipo, minutos: 20 + az(9) * 5, metidos: tipo === "tiro" ? Math.round(ti * (.4 + az(30) / 100)) : null, tirados: tipo === "tiro" ? ti : null,
       texto: ["", "", "Buenas sensaciones", "Costó, pero hecho"][az(4)], archivo: foto ? id + ".jpg" : null, medio: foto ? "foto" : null, bytes: 200000, dia: mas(hoy, -d), creada: mas(hoy, -d) + "T18:00:00Z", mia: false });
@@ -31,7 +31,9 @@ window.DEMO = (() => {
     gb_cargar: () => D,
     gb_entrar: p => { const n = p.p_nombre.trim().replace(/\s+/g, " "); let j = D.jugadoras.find(x => norm(x.nombre) === norm(n)); if (!j) D.jugadoras.push(j = { id: ++sig, nombre: n, foto: null, avatar: null }); return j; },
     gb_subida: p => ++sig + "." + p.p_ext,
-    gb_publicar: p => { const o = { id: ++sig, mia: true, creada: new Date().toISOString(), bytes: 0, medio: p.p_archivo ? /jpg$/.test(p.p_archivo) ? "foto" : "video" : null };
+    gb_publicar: p => { const sem = d => mas(d, -((new Date(d + "T12:00Z").getUTCDay() + 4) % 7));
+      if (p.p_entreno && D.actividades.some(a => a.jugadora === p.p_jugadora && a.entreno === p.p_entreno && sem(a.dia) === sem(p.p_dia))) throw Error("Ese entreno ya lo has subido esta semana.");
+      const o = { id: ++sig, mia: true, creada: new Date().toISOString(), bytes: 0, medio: p.p_archivo ? /jpg$/.test(p.p_archivo) ? "foto" : "video" : null };
       for (const k of ["jugadora", "entreno", "tipo", "minutos", "metidos", "tirados", "texto", "dia", "archivo"]) o[k] = p["p_" + k]; D.actividades.unshift(o); if (p.p_esfuerzo) RPE[o.id] = p.p_esfuerzo; return o.id; },
     gb_reaccionar: p => { const es = r => r.actividad === p.p_actividad && r.jugadora === p.p_jugadora, v = D.reacciones.some(r => es(r) && r.tipo === p.p_tipo);
       D.reacciones = D.reacciones.filter(r => !es(r) || (v ? r.tipo !== p.p_tipo : p.p_tipo === "gusta" || r.tipo === "gusta")); if (!v) D.reacciones.push({ actividad: p.p_actividad, jugadora: p.p_jugadora, tipo: p.p_tipo }); },

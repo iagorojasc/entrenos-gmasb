@@ -10,13 +10,13 @@ const enlace = new URLSearchParams(location.hash.slice(1)).get("equipo");
 if (enlace) mem.set("codigo", enlace);
 if (!mem.get("disp")) mem.set("disp", [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join(""));
 
-const TIPOS = { fuerza: "Fuerza", aerobico: "Aeróbico", tiro: "Tiro", movilidad: "Movilidad", deporte: "Otro deporte", pista: "Pista presencial" };
+const TIPOS = { fuerza: "Fuerza", aerobico: "Aeróbico", tiro: "Tiro", movilidad: "Movilidad", deporte: "Otro deporte", pista: "Pista presencial", paseo: "Paseo / actividad moderada" };
 const REAC = { gusta: ["❤️", "Me gusta"], vamos: ["🔥", "¡Vamos!"], bestia: ["💪", "Bestia"], triple: ["🎯", "Triple"] };
 let codigo = demo ? "demo" : mem.get("codigo"), yo = null, clave = mem.get("clave"), editando = null, filtro = false, tope = 12, topeE = 8, periodo = "semana", clase = "puntos", rival = null;
 let D = { entrenos: [], jugadoras: [], actividades: [], retos: [], reacciones: [], hechos: [], apuestas: [], comentarios: [] }, C = null, RPE = {};
 
 // ---------- Servidor ----------
-const MENSAJES = { codigo_equipo: "Ese código de equipo no es correcto.", codigo_entrenador: "La clave del entrenador no es correcta.", nombre: "Escribe tu nombre y apellido.", archivo: "No se ha podido subir la foto o el vídeo. Prueba con otro.", enlace: "El enlace tiene que empezar por https://", titulo: "Falta el título.", prueba: "Para que cuente un entreno del equipo hace falta una foto o un vídeo.", dia: "Solo puedes subir entrenos de hoy, ayer o anteayer.", apuesta: "Escribe la apuesta y pon entre 1 y 50 puntos.", esfuerzo: "Marca cuánto te ha costado, del 1 al 10.", reto: "Ese reto ya ha cambiado. Recarga la página.", comentario: "Escribe un comentario de hasta 500 letras.", borrado: "Ese entreno ya no está en el muro.", permiso: "Solo puedes borrar lo que has subido tú desde este móvil." };
+const MENSAJES = { codigo_equipo: "Ese código de equipo no es correcto.", codigo_entrenador: "La clave del entrenador no es correcta.", nombre: "Escribe tu nombre y apellido.", archivo: "No se ha podido subir la foto o el vídeo. Prueba con otro.", enlace: "El enlace tiene que empezar por https://", titulo: "Falta el título.", prueba: "Para que cuente un entreno del equipo hace falta una foto o un vídeo.", dia: "Solo puedes subir entrenos de hoy, ayer o anteayer.", apuesta: "Escribe la apuesta y pon entre 1 y 50 puntos.", esfuerzo: "Marca cuánto te ha costado, del 1 al 10.", reto: "Ese reto ya ha cambiado. Recarga la página.", repetido: "Ese entreno ya lo has subido esta semana. Cada uno se puede subir una vez por semana.", comentario: "Escribe un comentario de hasta 500 letras.", borrado: "Ese entreno ya no está en el muro.", permiso: "Solo puedes borrar lo que has subido tú desde este móvil." };
 const cab = { apikey: CONFIG.key };
 async function pide(ruta, o) {
   let r; try { r = await fetch(CONFIG.url + ruta, o); } catch { throw Error("No hay conexión. Inténtalo otra vez."); }
@@ -141,6 +141,10 @@ const reacciones = a => Object.entries(REAC).map(([k, v]) => { const L = D.reacc
 const comentariosDe = id => (D.comentarios || []).filter(x => x.actividad === id);
 // En el muro sale el último; el resto se abre al tocar.
 const resumenComentarios = id => { const L = comentariosDe(id), u = L.at(-1); return `${u ? `<p><b>${esc(C.P.get(u.jugadora).nombre.split(" ")[0])}</b> ${esc(u.texto)}</p>` : ""}<button class="liso" data-a="comentar" data-id="${+id}">${L.length > 1 ? `Ver los ${L.length} comentarios` : L.length ? "Responder" : "Comentar"}</button>`; };
+// Columnas hechas a mano: con "columns" de CSS, el iPhone pinta los vídeos fuera de sitio, encima del ranking.
+const estrecha = matchMedia("(max-width:900px)");
+const columnas = L => { const n = estrecha.matches ? 2 : 3; return Array.from({ length: n }, (_, i) => `<div>${L.filter((_, k) => k % n === i).join("")}</div>`).join(""); };
+estrecha.addEventListener("change", () => { if (yo && C) pintar("muro"); });
 const persecucion = () => {
   const L = tabla("semana", "puntos"), i = L.findIndex(x => x.p.id === yo.id), m = L[i], sup = [...L.slice(0, i)].reverse().find(x => x.n > m.n), inf = L.slice(i + 1).find(x => x.n < m.n);
   if (m.n <= 0) return L[0].n > 0 ? `Esta semana manda ${esc(L[0].p.nombre)} con ${L[0].n} puntos. ${m.n < 0 ? `Tú vas con ${m.n}.` : "Tú aún no has sumado."}` : "Semana nueva y nadie ha sumado todavía. Estrénala tú.";
@@ -172,18 +176,18 @@ const VISTAS = {
       ${clase === "puntos" ? `<div class="camino"><canvas id="camino" role="img" aria-label="Camino de puntos. Las posiciones están en la lista de abajo."></canvas><button class="pri" data-a="compartirCamino">Compartir el camino</button></div>` : ""}
       ${L.map(fila).join("")}
       ${C.mvps.length ? `<h3 class="sub">MVP de cada semana</h3><ul class="mvps">${C.mvps.slice(0, 8).map(m => `<li>${BOLA}<div><b>${m.nombres.map(esc).join(" y ")}</b><span>Semana del ${new Date(m.inicio + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long" })}, ${m.puntos} puntos</span></div></li>`).join("")}</ul>` : ""}
-      <details class="reglas"><summary>Cómo se suman puntos</summary><ul><li>${R.actividad} puntos por entreno, más ${R.cada5min} por cada 5 minutos, hasta ${R.maxMinutos} minutos.</li><li>${R.prueba} más si lleva foto o vídeo.</li><li>Los entrenos del equipo y la pista presencial valen el doble.</li><li>El botón de «hecho» no da puntos: se suman al subirlo con foto o vídeo.</li><li>En los retos entre jugadoras, la ganadora suma los puntos apostados y la otra los pierde.</li><li>Para la meta del equipo cuentan las sesiones que puntúan.</li><li>La semana va de miércoles a miércoles: el ranking semanal empieza de cero cada miércoles a las 00:00.</li><li>${R.racha} más por día desde el tercero de racha. Un día de descanso no la rompe; dos, sí.</li><li>Los puntos de cada reto que completes.</li><li>Puntúan ${R.maxAlDia} entrenos al día como máximo. Descansar también es entrenar.</li></ul></details>`;
+      <details class="reglas"><summary>Cómo se suman puntos</summary><ul><li>${R.actividad} puntos por entreno, más ${R.cada5min} por cada 5 minutos, hasta ${R.maxMinutos} minutos.</li><li>${R.prueba} más si lleva foto o vídeo.</li><li>Los entrenos del equipo y la pista presencial valen el doble.</li><li>El botón de «hecho» no da puntos: se suman al subirlo con foto o vídeo.</li><li>En los retos entre jugadoras, la ganadora suma los puntos apostados y la otra los pierde.</li><li>Cada entreno del equipo se puede subir una vez por semana.</li><li>Para la meta del equipo cuentan hasta ${R.maxAlDia} sesiones al día por persona, más los entrenos del equipo. La pista presencial y los paseos no cuentan.</li><li>La semana va de miércoles a miércoles: el ranking semanal empieza de cero cada miércoles a las 00:00.</li><li>${R.racha} más por día desde el tercero de racha. Un día de descanso no la rompe; dos, sí.</li><li>Los puntos de cada reto que completes.</li><li>Puntúan ${R.maxAlDia} entrenos al día como máximo. Descansar también es entrenar.</li></ul></details>`;
   },
   muro() {
     const J = new Map(D.jugadoras.map(j => [j.id, j])), E = new Map(D.entrenos.map(e => [e.id, e]));
     return `<div class="cab"><h2>Muro</h2><button class="pri" data-a="subir">Subir entreno</button></div>${clave ? `<p class="uso">Espacio usado: ${Math.round(suma(D.actividades, a => a.bytes) / 1048576)} MB de 1000 MB</p>` : ""}` +
-      (D.actividades.length ? `<div class="rejilla">${D.actividades.slice(0, tope).map(a => { const j = J.get(a.jugadora), n = esc(j.nombre), e = E.get(a.entreno), pts = C.P.get(a.jugadora).porAct.get(a.id); return `<article class="post ${a.medio || "nada"}">
+      (D.actividades.length ? `<div class="rejilla">${columnas(D.actividades.slice(0, tope).map(a => { const j = J.get(a.jugadora), n = esc(j.nombre), e = E.get(a.entreno), pts = C.P.get(a.jugadora).porAct.get(a.id); return `<article class="post ${a.medio || "nada"}">
         ${a.medio === "video" ? `<div class="marco"><video src="${esc(url(a.archivo))}#t=0.1" controls playsinline preload="metadata" aria-label="Vídeo de ${n}"></video></div>`
           : a.medio ? `<button class="marco" data-a="ver" data-id="${+a.id}" aria-label="Ampliar la foto de ${n}"><img src="${esc(url(a.archivo))}" loading="lazy" alt="${n} entrenando"></button>`
           : `<div class="marco plano"><b>${+a.minutos}</b><span>min de ${TIPOS[a.tipo].toLowerCase()}</span></div>`}
         <h3 class="autora">${cara(j, 40)}<span>${n}</span></h3><p class="datos"><b>${TIPOS[a.tipo]}</b><span>${+a.minutos} min</span>${a.tirados ? `<span>${+a.metidos} de ${+a.tirados} tiros</span>` : ""}<span>+${pts} puntos${pts && doble(a) ? " (x2)" : ""}</span></p>
         ${e ? `<p>Entreno ${+e.num}: ${esc(e.titulo)}</p>` : ""}${a.texto ? `<p class="dice">${esc(a.texto)}</p>` : ""}<p class="cuando">${cuando(a.dia)}</p>
-        <div class="reac">${reacciones(a)}</div><div class="coms" data-coms="${+a.id}">${resumenComentarios(a.id)}</div>${a.mia || clave ? `<button class="liso" data-a="borraActividad" data-id="${+a.id}">Borrar entreno</button>` : ""}</article>`; }).join("")}</div>${D.actividades.length > tope ? `<button class="sec mas" data-a="mas">Ver más</button>` : ""}`
+        <div class="reac">${reacciones(a)}</div><div class="coms" data-coms="${+a.id}">${resumenComentarios(a.id)}</div>${a.mia || clave ? `<button class="liso" data-a="borraActividad" data-id="${+a.id}">Borrar entreno</button>` : ""}</article>`; }))}</div>${D.actividades.length > tope ? `<button class="sec mas" data-a="mas">Ver más</button>` : ""}`
         : vacio("Aún no hay entrenos", "Sube el primero y estrena el muro."));
   },
   retos() {
@@ -213,15 +217,15 @@ const VISTAS = {
         <div class="dentro">${detalle(e.detalle)}${e.archivo ? `<button class="lamina" data-a="lamina" data-id="${+e.id}" aria-label="Ampliar la ficha"><img src="${esc(url(e.archivo))}" loading="lazy" alt="Ficha del entrenamiento ${+e.num}"></button>` : ""}
         <button class="hecho-b" data-a="hecho" data-id="${+e.id}" aria-pressed="${si}" ${subido ? "disabled" : ""}><i aria-hidden="true"></i>${si ? "¡Hecho!" : "Marcar como hecho"}</button>
         <p class="van"><span>${Q.slice(0, 8).map(x => cara(x, 34)).join("")}</span>${van ? `¡${van}!` : "Sé la primera en hacerlo."}</p>
-        <div class="fila"><button class="pri" data-a="subir" data-id="${+e.id}">${subido ? "Repetirlo" : "Subirlo y sumar puntos"}</button>
+        <div class="fila">${mio().subido(e.id, D.hoy) ? `<p class="ya">Ya lo has subido esta semana</p>` : `<button class="pri" data-a="subir" data-id="${+e.id}">${subido ? "Subirlo otra vez" : "Subirlo y sumar puntos"}</button>`}
         ${/^https?:\/\//.test(e.enlace) ? `<a class="sec" href="${esc(e.enlace)}" target="_blank" rel="noopener">Ver vídeo o PDF</a>` : ""}
         ${clave ? `<button class="liso" data-a="editar" data-id="${+e.id}">Editar</button><button class="liso" data-a="borraEntreno" data-id="${+e.id}">Borrar</button>` : ""}</div></div></details>`; }).join("") + (L.length > topeE ? `<button class="sec mas" data-a="masEntrenos">Ver ${L.length - topeE} más</button>` : "")
         || (D.entrenos.length ? vacio("Los tienes todos hechos", "Cuando haya uno nuevo, saldrá aquí.") : vacio("Todavía no hay entrenamientos", clave ? "Añade el primero con el botón de arriba." : "Cuando el entrenador suba el primero, aparecerá aquí.")));
   },
   metaEq() {
     const R = MOTOR.resumen(C, D, C.inicio), m = PUNTOS.metaSesiones, q = MOTOR.dif(D.hoy, mas(C.inicio, 7)), ya = R.sesiones >= m;
-    return `<h2><b>${R.sesiones}</b> de ${m} sesiones</h2><p>${ya ? "¡Meta del equipo conseguida! Todo lo que venga ahora es propina." : `Es la meta del equipo para esta semana. ${q === 1 ? "Hoy es el último día" : `Quedan ${q} días`}.`}</p>
-      <div class="bolas" aria-hidden="true">${Array.from({ length: m }, (_, i) => i < R.sesiones ? BOLA : "<i></i>").join("")}</div><p><b>${R.activas} de ${D.jugadoras.length}</b> ya ${R.activas === 1 ? "ha" : "han"} sumado esta semana.</p>`;
+    return `<h2><b>${R.sesiones}</b> de ${m} sesiones</h2><p>${ya ? "¡Meta del equipo conseguida! Todo lo que venga ahora es propina." : `Es la meta del equipo para esta semana. ${q === 1 ? "Hoy es el último día" : `Quedan ${q} días`}.`} La pista presencial y los paseos no cuentan aquí.</p>
+      <div class="bolas" aria-hidden="true">${Array.from({ length: m }, (_, i) => i < R.sesiones ? BOLA : "<i></i>").join("")}</div><p><b>${R.sumando} de ${D.jugadoras.length}</b> ya ${R.sumando === 1 ? "ha" : "han"} sumado esta semana.</p>`;
   },
   carga() {
     $("carga").hidden = !clave; if (!clave) return "";
@@ -315,6 +319,9 @@ const nueva = () => ({ id: Infinity, jugadora: yo.id, entreno: +$("sEntreno").va
 function previa() {
   $("sTiros").hidden = tipoSel() !== "tiro"; $("sMet").disabled = $("sTir").disabled = tipoSel() !== "tiro";
     $("sArchivoL").textContent = $("sEntreno").value ? "Añade tu foto o vídeo" : `Añade foto o vídeo: +${PUNTOS.prueba} puntos`;
+  $("sNoMeta").hidden = !PUNTOS.noMeta.includes(tipoSel());
+  // Los del equipo ya subidos en la semana de ese día no se pueden elegir.
+  for (const o of $("sEntreno").options) if (o.value) { const e = D.entrenos.find(x => x.id === +o.value), si = mio().subido(e.id, $("sDia").value); o.disabled = si; o.textContent = `${e.num}. ${e.titulo}${si ? " (ya subido)" : ""}`; }
   const n = nueva(), c = MOTOR.calcular({ ...D, actividades: [...D.actividades, n] }, PUNTOS);
   $("sPuntos").textContent = n.minutos >= 5 ? `+${c.P.get(yo.id).puntos() - mio().puntos()} puntos` : "";
 }
@@ -343,6 +350,7 @@ $("dSubir").addEventListener("close", () => $("sVideo").pause());
 enviar(fSub, async b => {
   const n = nueva(), f = $("sArchivo").files[0], antes = tabla("semana", "puntos"), pAntes = mio().puntos(), pos = l => l.find(x => x.p.id === yo.id).pos;
   if (n.tipo === "tiro" && (n.metidos > n.tirados)) throw Error("No puedes meter más tiros de los que has tirado.");
+  if (n.entreno && mio().subido(n.entreno, n.dia)) throw Error(MENSAJES.repetido);
   if (n.entreno && !f) throw Error(MENSAJES.prueba);
   const esf = +fSub.elements.esfuerzo.value; if (!esf) throw Error(MENSAJES.esfuerzo);
   let archivo = null;
