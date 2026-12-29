@@ -72,9 +72,9 @@ alter table gmasb.ajustes add column if not exists foto text;
 -- Esfuerzo percibido (RPE). Solo se devuelve al entrenador, con gb_carga.
 alter table gmasb.actividades add column if not exists esfuerzo int check (esfuerzo between 1 and 10);
 alter table gmasb.actividades drop constraint if exists actividades_tipo_check;
-alter table gmasb.actividades add constraint actividades_tipo_check check (tipo in ('fuerza', 'aerobico', 'tiro', 'movilidad', 'deporte', 'pista'));
+alter table gmasb.actividades add constraint actividades_tipo_check check (tipo in ('fuerza', 'aerobico', 'tiro', 'movilidad', 'deporte', 'pista', 'paseo'));
 alter table gmasb.retos drop constraint if exists retos_tipo_check;
-alter table gmasb.retos add constraint retos_tipo_check check (tipo in ('fuerza', 'aerobico', 'tiro', 'movilidad', 'deporte', 'pista'));
+alter table gmasb.retos add constraint retos_tipo_check check (tipo in ('fuerza', 'aerobico', 'tiro', 'movilidad', 'deporte', 'pista', 'paseo'));
 alter table gmasb.reacciones drop constraint if exists reacciones_tipo_check;
 alter table gmasb.reacciones add constraint reacciones_tipo_check check (tipo in ('gusta', 'vamos', 'bestia', 'triple'));
 alter table gmasb.reacciones drop constraint if exists reacciones_pkey;
@@ -101,6 +101,9 @@ create or replace function gmasb.h(t text) returns text language sql immutable s
 $$ select pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(coalesce(t, ''), 'UTF8')), 'hex') $$;
 create or replace function gmasb.hoy() returns date language sql stable set search_path = '' as
 $$ select (now() at time zone 'Europe/Madrid')::date $$;
+-- La semana del equipo empieza el miércoles.
+create or replace function gmasb.semana(d date) returns date language sql immutable set search_path = '' as
+$$ select d - ((extract(dow from d)::int + 4) % 7) $$;
 create or replace function gmasb.configurar(p_equipo text, p_entrenador text) returns void
 language sql set search_path = '' as $$
   insert into gmasb.ajustes (id, equipo, entrenador) values (1, gmasb.h(p_equipo), gmasb.h(p_entrenador))
@@ -185,6 +188,11 @@ begin
   if length(coalesce(p_dispositivo, '')) < 16 then raise exception 'dispositivo'; end if;
   if p_dia is null or p_dia not between gmasb.hoy() - 2 and gmasb.hoy() then raise exception 'dia'; end if;
   if p_entreno is not null and p_archivo is null then raise exception 'prueba'; end if;
+  -- Cada entreno del equipo, una vez por semana y persona. El bloqueo evita dos envíos a la vez.
+  if p_entreno is not null then
+    perform 1 from gmasb.jugadoras where id = p_jugadora for update;
+    if exists (select 1 from gmasb.actividades where jugadora = p_jugadora and entreno = p_entreno and gmasb.semana(dia) = gmasb.semana(p_dia)) then raise exception 'repetido'; end if;
+  end if;
   if p_archivo is not null then b := gmasb.usar_subida(p_archivo, p_dispositivo); end if;
   insert into gmasb.actividades (jugadora, entreno, tipo, minutos, metidos, tirados, texto, dia, archivo, medio, bytes, dispositivo, esfuerzo)
   values (p_jugadora, p_entreno, p_tipo, p_minutos, case when p_tipo = 'tiro' then p_metidos end, case when p_tipo = 'tiro' then p_tirados end,
