@@ -223,7 +223,7 @@ const VISTAS = {
         || (D.entrenos.length ? vacio("Los tienes todos hechos", "Cuando haya uno nuevo, saldrá aquí.") : vacio("Todavía no hay entrenamientos", clave ? "Añade el primero con el botón de arriba." : "Cuando el entrenador suba el primero, aparecerá aquí.")));
   },
   metaEq() {
-    const R = MOTOR.resumen(C, D, C.inicio), m = PUNTOS.metaSesiones, q = MOTOR.dif(D.hoy, mas(C.inicio, 7)), ya = R.sesiones >= m;
+    const R = MOTOR.resumen(C, D, C.inicio), m = MOTOR.metaDe(C.inicio, PUNTOS), q = MOTOR.dif(D.hoy, mas(C.inicio, 7)), ya = R.sesiones >= m;
     return `<h2><b>${R.sesiones}</b> de ${m} sesiones</h2><p>${ya ? "¡Meta del equipo conseguida! Todo lo que venga ahora es propina." : `Es la meta del equipo para esta semana. ${q === 1 ? "Hoy es el último día" : `Quedan ${q} días`}.`} La pista presencial y los paseos no cuentan aquí.</p>
       <div class="bolas" aria-hidden="true">${Array.from({ length: m }, (_, i) => i < R.sesiones ? BOLA : "<i></i>").join("")}</div><p><b>${R.sumando} de ${D.jugadoras.length}</b> ya ${R.sumando === 1 ? "ha" : "han"} sumado esta semana.</p>`;
   },
@@ -364,7 +364,7 @@ enviar(fSub, async b => {
   const ahora = tabla("semana", "puntos"), mia = ahora.find(x => x.p.id === yo.id), pasadas = antes.filter(x => x.pos < pos(antes) && ahora.find(y => y.p.id === x.p.id)?.n < mia.n).map(x => x.p.nombre);
   $("canTxt").textContent = `¡Canasta! +${mio().puntos() - pAntes} puntos`;
   $("canSub").textContent = pasadas.length ? `Has adelantado a ${pasadas.join(", ")}.` : persecucionTexto();
-  { const s = MOTOR.resumen(C, D, C.inicio).sesiones, m = PUNTOS.metaSesiones; $("canSub").textContent += s >= m ? " ¡Meta del equipo conseguida!" : ` El equipo lleva ${s} de ${m} sesiones.`; }
+  { const s = MOTOR.resumen(C, D, C.inicio).sesiones, m = MOTOR.metaDe(C.inicio, PUNTOS); $("canSub").textContent += s >= m ? " ¡Meta del equipo conseguida!" : ` El equipo lleva ${s} de ${m} sesiones.`; }
   $("dCanasta").showModal();
 });
 const persecucionTexto = () => { const t = document.createElement("template"); t.innerHTML = persecucion(); return t.content.textContent; };
@@ -420,7 +420,7 @@ async function pintaResumen() {
   const ini = sResumen === "pasada" ? mas(C.inicio, -7) : C.inicio, R = MOTOR.resumen(C, D, ini), m = R.mvp[0], nom = id => C.P.get(id).nombre.split(" ")[0], hay = !!m;
   $("zChips").innerHTML = chips("semanaResumen", { pasada: "Semana pasada", esta: "Esta semana" }, sResumen);
   $("zCanvas").hidden = !hay; $("zNada").hidden = hay; $("dResumen").querySelector(".pri").hidden = !hay; if (!hay) return;
-  await CARA.resumen($("zCanvas"), { ...R, titulo: `Del ${corta(ini)} al ${corta(mas(ini, 7))}`, meta: PUNTOS.metaSesiones, acabada: ini < C.inicio, mvp: { j: m, img: m.foto ? url(m.foto) : CARA.sinFoto(m) }, mvpNombre: R.mvp.map(x => R.mvp.length > 1 ? x.nombre.split(" ")[0] : x.nombre).join(" y "), mvpPuntos: R.top[0].n,
+  await CARA.resumen($("zCanvas"), { ...R, titulo: `Del ${corta(ini)} al ${corta(mas(ini, 7))}`, meta: MOTOR.metaDe(ini, PUNTOS), acabada: ini < C.inicio, mvp: { j: m, img: m.foto ? url(m.foto) : CARA.sinFoto(m) }, mvpNombre: R.mvp.map(x => R.mvp.length > 1 ? x.nombre.split(" ")[0] : x.nombre).join(" y "), mvpPuntos: R.top[0].n,
     lineas: R.retos.length ? { titulo: "Retos ganados", l: R.retos.map(x => `${nom(x.ganadora)} le gana ${x.puntos} puntos a ${nom(x.ganadora === x.reta ? x.retada : x.reta)}`) } : { titulo: "Las primeras", l: R.top.slice(0, 3).map((x, i) => `${R.top.findIndex(y => y.n === x.n) + 1}. ${x.p.nombre}: ${x.n} puntos`) } });
 }
 async function compartirImagen(cv, nombre) {

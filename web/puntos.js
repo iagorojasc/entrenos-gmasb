@@ -53,6 +53,8 @@ window.MOTOR = (() => {
     const M = P.map(x => x.p.A.filter(a => en(a.dia) && x.p.meta.has(a.id)).length), top = P.filter(x => x.n > 0).sort((a, b) => b.n - a.n), mr = Math.max(0, ...P.map(x => x.racha));
     return { ini, sesiones: suma(M, x => x), sumando: M.filter(x => x).length, minutos: suma(P, x => suma(x.A, a => a.minutos)), activas: P.filter(x => x.A.length).length, top, mvp: top.filter(x => x.n === top[0].n).map(x => x.p), racha: mr, retos: D.apuestas.filter(x => x.estado === "resuelta" && en(x.dia)) };
   }
+  // Meta de sesiones de la semana que empieza en "ini": la del último cambio, o la de partida.
+  const metaDe = (ini, R) => R.metas[Object.keys(R.metas).filter(d => d <= ini).sort().pop()] || R.metaSesiones;
   function medallas(p, D) {
     const semanas = new Map(); p.A.forEach(a => { if (a.tipo === "fuerza" || a.tipo === "aerobico") { const l = semana(a.dia); semanas.set(l, (semanas.get(l) || new Set()).add(a.tipo)); } });
     const n = p.A.length, hibrida = Math.max(0, ...[...semanas.values()].map(s => s.size));
@@ -61,5 +63,5 @@ window.MOTOR = (() => {
       ["Hybrid athlete", "Fuerza y aeróbico en la misma semana", hibrida, 2], ["MVP", "Gana una semana", p.mvp, 1],
       ["Al día", "Sube todos los entrenos del equipo", D.entrenos.filter(e => p.hechos.has(e.id)).length, Math.max(1, D.entrenos.length)], ["Retadora", "Completa 3 retos del equipo", [...p.retos.values()].filter(r => r.hecho).length, 3]];
   }
-  return { calcular, resumen, medallas, mas, dif, semana, suma };
+  return { calcular, resumen, metaDe, medallas, mas, dif, semana, suma };
 })();
