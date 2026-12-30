@@ -16,7 +16,7 @@ let codigo = demo ? "demo" : mem.get("codigo"), yo = null, clave = mem.get("clav
 let D = { entrenos: [], jugadoras: [], actividades: [], retos: [], reacciones: [], hechos: [], apuestas: [], comentarios: [] }, C = null, RPE = {};
 
 // ---------- Servidor ----------
-const MENSAJES = { codigo_equipo: "Ese código de equipo no es correcto.", codigo_entrenador: "La clave del entrenador no es correcta.", nombre: "Escribe tu nombre y apellido.", archivo: "No se ha podido subir la foto o el vídeo. Prueba con otro.", enlace: "El enlace tiene que empezar por https://", titulo: "Falta el título.", prueba: "Para que cuente un entreno del equipo hace falta una foto o un vídeo.", dia: "Solo puedes subir entrenos de hoy, ayer o anteayer.", apuesta: "Escribe la apuesta y pon entre 1 y 50 puntos.", esfuerzo: "Marca cuánto te ha costado, del 1 al 10.", reto: "Ese reto ya ha cambiado. Recarga la página.", repetido: "Ese entreno ya lo has subido esta semana. Cada uno se puede subir una vez por semana.", comentario: "Escribe un comentario de hasta 500 letras.", borrado: "Ese entreno ya no está en el muro.", permiso: "Solo puedes borrar lo que has subido tú desde este móvil." };
+const MENSAJES = { codigo_equipo: "Ese código de equipo no es correcto.", codigo_entrenador: "La clave del entrenador no es correcta.", nombre: "Escribe tu nombre y apellido.", archivo: "No se ha podido subir la foto o el vídeo. Prueba con otro.", heic: "Esta foto está en formato HEIC y el navegador no la puede abrir. Hazle una captura de pantalla y sube la captura.", lectura: "El móvil no deja leer ese archivo. Si está en la nube (Google Fotos), descárgalo antes. Si acabas de hacer la foto, elígela desde la galería.", enlace: "El enlace tiene que empezar por https://", titulo: "Falta el título.", prueba: "Para que cuente un entreno del equipo hace falta una foto o un vídeo.", dia: "Solo puedes subir entrenos de hoy, ayer o anteayer.", apuesta: "Escribe la apuesta y pon entre 1 y 50 puntos.", esfuerzo: "Marca cuánto te ha costado, del 1 al 10.", reto: "Ese reto ya ha cambiado. Recarga la página.", repetido: "Ese entreno ya lo has subido esta semana. Cada uno se puede subir una vez por semana.", comentario: "Escribe un comentario de hasta 500 letras.", borrado: "Ese entreno ya no está en el muro.", permiso: "Solo puedes borrar lo que has subido tú desde este móvil." };
 const cab = { apikey: CONFIG.key };
 async function pide(ruta, o) {
   let r; try { r = await fetch(CONFIG.url + ruta, o); } catch { throw Error("No hay conexión. Inténtalo otra vez."); }
@@ -39,14 +39,23 @@ async function subir(blob) {
 const limpiar = async l => { if (l?.length && !demo) await pide("/storage/v1/object/gmasb", { method: "DELETE", headers: { ...cab, "Content-Type": "application/json" }, body: JSON.stringify({ prefixes: l }) }).catch(() => {}); };
 
 // ---------- Fotos y vídeos: se reducen en el móvil antes de subir ----------
+// Se copia nada más elegirla: en Android, el permiso para leer el archivo puede caducar antes de subirlo.
+const copia = async f => { try { return new Blob([await f.arrayBuffer()], { type: f.type }); } catch { throw Error(MENSAJES.lectura); } };
+async function abreFoto(f) {
+  const d = await copia(f), u = URL.createObjectURL(d), im = new Image();
+  try { im.src = u; await im.decode(); return im; } catch {} finally { URL.revokeObjectURL(u); }
+  try { return await createImageBitmap(d); } catch {} // algunas fotos muy grandes solo se abren así
+  throw Error(/^ftyp(hei|hev|mif1|msf1)/.test(await d.slice(4, 12).text()) ? MENSAJES.heic : MENSAJES.archivo);
+}
+// Algunos móviles dan el archivo sin tipo: entonces se mira la extensión.
+const tipoVideo = f => f.type.startsWith("video") ? f.type : f.type ? "" : { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", "3gp": "video/3gpp", mkv: "video/x-matroska" }[/\w+$/.exec(f.name || "")?.[0].toLowerCase()] || "";
 async function reducirFoto(f, lado = 1280, cuadrada = false) {
-  const u = URL.createObjectURL(f), im = new Image();
-  try { im.src = u; await im.decode(); } catch { throw Error(MENSAJES.archivo); } finally { URL.revokeObjectURL(u); }
+  const im = await abreFoto(f);
   // Al redibujarla también se pierde la ubicación GPS.
-  const c = document.createElement("canvas"), w = im.naturalWidth, h = im.naturalHeight;
+  const c = document.createElement("canvas"), w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
   if (cuadrada) { const l = Math.min(w, h); c.width = c.height = Math.min(lado, l); c.getContext("2d").drawImage(im, (w - l) / 2, (h - l) / 2, l, l, 0, 0, c.width, c.height); return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(Error(MENSAJES.archivo)), "image/jpeg", .8)); }
   const k = Math.min(1, lado / Math.max(w, h));
-  c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
   const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
   return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(Error(MENSAJES.archivo)), "image/jpeg", .76));
 }
@@ -54,7 +63,7 @@ const SEG = 30, MAXV = 25 * 1048576;
 async function reducirVideo(f, avance) {
   const v = document.createElement("video"), u = URL.createObjectURL(f);
   v.muted = v.playsInline = true; v.src = u;
-  const orig = () => { if (f.size > MAXV) throw Error("El vídeo pesa demasiado y este navegador no puede reducirlo. Sube uno más corto."); return f; };
+  const orig = () => { if (f.size > MAXV) throw Error("El vídeo pesa demasiado y este navegador no puede reducirlo. Sube uno más corto."); return f.type ? f : new Blob([f], { type: tipoVideo(f) }); };
   try {
     await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = no; setTimeout(no, 15000); });
     const mime = window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp8", "video/webm"].find(m => MediaRecorder.isTypeSupported(m));
@@ -356,11 +365,13 @@ function deEntreno() {
 }
 $("sEntreno").addEventListener("change", () => { deEntreno(); previa(); });
 fSub.oninput = e => { if (e.target !== $("sArchivo")) { const t = $("sArchivoL").textContent; previa(); if ($("sArchivo").files[0]) $("sArchivoL").textContent = t; } };
-let uPrevia = null;
+let uPrevia = null, leida = null;
 $("sArchivo").onchange = () => {
-  const f = $("sArchivo").files[0], v = f?.type.startsWith("video"); if (uPrevia) URL.revokeObjectURL(uPrevia); uPrevia = f ? URL.createObjectURL(f) : null;
+  const f = $("sArchivo").files[0], v = !!f && !!tipoVideo(f), er = fSub.querySelector(".error"); er.textContent = ""; leida = f && !v ? copia(f) : null; leida?.catch(() => {}); if (uPrevia) URL.revokeObjectURL(uPrevia); uPrevia = f ? URL.createObjectURL(f) : null;
   $("sFoto").hidden = !f || v; $("sVideo").hidden = !v; $("sFoto").removeAttribute("src"); $("sVideo").removeAttribute("src");
   $("sArchivoL").classList.toggle("cambia", !!f);
+  // Si la foto no se puede abrir, se dice al momento y no al final.
+  $("sFoto").onerror = () => { $("sFoto").hidden = true; const l = leida; l?.then(abreFoto).then(() => {}, e => { if (l === leida) { $("sArchivoL").classList.remove("cambia"); $("sArchivoL").textContent = e.message; } }); };
   if (f) $(v ? "sVideo" : "sFoto").src = uPrevia + (v ? "#t=0.1" : ""); previa(); if (f) $("sArchivoL").textContent = "Cambiar";
 };
 $("dSubir").addEventListener("close", () => $("sVideo").pause());
@@ -372,7 +383,7 @@ enviar(fSub, async b => {
   const esf = +fSub.elements.esfuerzo.value; if (!esf) throw Error(MENSAJES.esfuerzo);
   let archivo = null;
   if (f) {
-    const blob = f.type.startsWith("video") ? await reducirVideo(f, p => b.textContent = `Preparando el vídeo, ${p} %`) : await reducirFoto(f);
+    const blob = tipoVideo(f) ? await reducirVideo(f, p => b.textContent = `Preparando el vídeo, ${p} %`) : await reducirFoto(await leida);
     b.textContent = "Subiendo…"; archivo = await subir(blob);
   }
   const t = n.tipo === "tiro" && n.tirados > 0;
