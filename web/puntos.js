@@ -5,6 +5,9 @@ window.MOTOR = (() => {
   const dif = (a, b) => Math.round((Date.parse(b + "T12:00Z") - Date.parse(a + "T12:00Z")) / 864e5);
   // La semana empieza el miércoles y acaba el martes.
   const semana = d => mas(d, -((new Date(d + "T12:00Z").getUTCDay() + 4) % 7));
+  // Los entrenos del equipo van por semanas. Valen los de la última que traiga alguno, hasta "dia"; los anteriores se guardan.
+  const suSemana = e => e.fecha ? semana(e.fecha) : "";
+  const tanda = (E, dia) => { const s = E.map(suSemana).filter(x => x <= semana(dia)).sort().pop(); return E.filter(e => suSemana(e) === s).sort((a, b) => a.num - b.num); };
   const suma = (l, f) => l.reduce((s, x) => s + f(x), 0);
   const valor = (a, medida) => medida === "sesiones" ? 1 : medida === "minutos" ? a.minutos : a.metidos || 0;
 
@@ -57,11 +60,14 @@ window.MOTOR = (() => {
   const metaDe = (ini, R) => R.metas[Object.keys(R.metas).filter(d => d <= ini).sort().pop()] || R.metaSesiones;
   function medallas(p, D) {
     const semanas = new Map(); p.A.forEach(a => { if (a.tipo === "fuerza" || a.tipo === "aerobico") { const l = semana(a.dia); semanas.set(l, (semanas.get(l) || new Set()).add(a.tipo)); } });
+    // "Al día" es completar los entrenos de una semana: cuenta la que lleve mejor, para no perderla cuando llegan otros.
+    const T = new Map(); D.entrenos.forEach(e => T.set(suSemana(e), [...(T.get(suSemana(e)) || []), p.hechos.has(e.id)]));
+    const [hechas, todas] = [...T.values()].map(t => [t.filter(Boolean).length, t.length]).sort((a, b) => b[0] / b[1] - a[0] / a[1])[0] || [0, 1];
     const n = p.A.length, hibrida = Math.max(0, ...[...semanas.values()].map(s => s.size));
     return [["Debut", "Sube tu primer entreno", n, 1], ["Diez de diez", "10 entrenos", n, 10], ["Veterana", "20 entrenos", n, 20],
       ["En racha", "Racha de 3 días", p.mejor, 3], ["Imparable", "Racha de 7 días", p.mejor, 7], ["Motor", "500 minutos", suma(p.A, a => a.minutos), 500],
       ["Hybrid athlete", "Fuerza y aeróbico en la misma semana", hibrida, 2], ["MVP", "Gana una semana", p.mvp, 1],
-      ["Al día", "Sube todos los entrenos del equipo", D.entrenos.filter(e => p.hechos.has(e.id)).length, Math.max(1, D.entrenos.length)], ["Retadora", "Completa 3 retos del equipo", [...p.retos.values()].filter(r => r.hecho).length, 3]];
+      ["Al día", "Sube todos los entrenos del equipo de una semana", hechas, todas], ["Retadora", "Completa 3 retos del equipo", [...p.retos.values()].filter(r => r.hecho).length, 3]];
   }
-  return { calcular, resumen, metaDe, medallas, mas, dif, semana, suma };
+  return { calcular, resumen, metaDe, tanda, suSemana, medallas, mas, dif, semana, suma };
 })();

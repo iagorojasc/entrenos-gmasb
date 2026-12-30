@@ -97,15 +97,17 @@ const chips = (acc, op, sel) => `<div class="chips">${Object.entries(op).map(([k
 const fijarEnlace = () => { if (!demo && codigo) history.replaceState(null, "", location.pathname + "#equipo=" + encodeURIComponent(codigo)); };
 document.querySelector(".barra").addEventListener("click", e => { const a = e.target.closest("a"); if (a) { e.preventDefault(); $(a.getAttribute("href").slice(1)).scrollIntoView(); } });
 const mio = () => C.P.get(yo.id);
+const vivos = () => MOTOR.tanda(D.entrenos, D.hoy); // los entrenos del equipo de esta semana
+const dia = f => new Date(f + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long" });
 
 const CLASES = { puntos: "Puntos", ...TIPOS, racha: "Racha", equipo: "Entrenos del equipo" };
 function tabla(per = periodo, cl = clase, c = C) {
   const [a, b] = per === "semana" ? [c.inicio, "9"] : ["0", "9"];
   const L = [...c.P.values()].map(p => {
     const A = p.A.filter(x => x.dia >= a && x.dia <= b && x.tipo === cl);
-    const n = cl === "puntos" ? p.puntos(a, b) : cl === "racha" ? p.racha : cl === "equipo" ? D.entrenos.filter(e => p.marcados.has(e.id)).length : cl === "tiro" ? suma(A, x => x.metidos || 0) : suma(A, x => x.minutos);
+    const n = cl === "puntos" ? p.puntos(a, b) : cl === "racha" ? p.racha : cl === "equipo" ? vivos().filter(e => p.marcados.has(e.id)).length : cl === "tiro" ? suma(A, x => x.metidos || 0) : suma(A, x => x.minutos);
     const t = suma(A, x => x.tirados || 0);
-    return { p, n, extra: cl === "tiro" && t ? `${Math.round(n / t * 100)} % de acierto` : cl === "racha" ? `Récord: ${p.mejor}` : cl === "equipo" ? `${D.entrenos.length - n} sin hacer` : "" };
+    return { p, n, extra: cl === "tiro" && t ? `${Math.round(n / t * 100)} % de acierto` : cl === "racha" ? `Récord: ${p.mejor}` : cl === "equipo" ? `${vivos().length - n} sin hacer` : "" };
   }).sort((x, y) => y.n - x.n || x.p.nombre.localeCompare(y.p.nombre, "es"));
   L.forEach((x, i) => x.pos = i && L[i - 1].n === x.n ? L[i - 1].pos : i + 1);
   return L;
@@ -158,6 +160,12 @@ const VISTAS = {
     return `<div class="saluda"><div class="hola"><button data-a="perfil" aria-label="Cambiar mi foto">${cara(p, 72)}<span>Cambiar</span></button><h2>Hola, ${esc(yo.nombre.split(" ")[0])}</h2></div><p>${persecucion()}</p>${D.apuestas.filter(x => x.retada === yo.id && x.estado === "pendiente").map(x => `<div class="aviso-reto"><p><b>${esc(C.P.get(x.reta).nombre)} te reta por ${+x.puntos} puntos</b>${esc(x.texto)}</p><div class="fila"><button class="pri" data-a="acepta" data-id="${+x.id}">Acepto</button><button class="liso" data-a="rechaza" data-id="${+x.id}">Paso</button></div></div>`).join("")}<div class="fila"><button class="pri" data-a="irEntrenos">Ver entrenos</button><button class="sec" data-a="subir">Subir el mío</button>${clave ? `<button class="liso" data-a="irCarga">Ver la carga</button>` : ""}</div></div>
       <dl class="cuenta"><div><dd>${n}</dd><dt>puntos esta semana</dt></div><div><dd>${p.racha}</dd><dt>${p.racha === 1 ? "día" : "días"} de racha</dt></div></dl>`;
   },
+  // Sale la semana en que llegan entrenos nuevos, hasta que se cierra o se hacen todos.
+  nuevas() {
+    const E = vivos(), s = E.length ? MOTOR.suSemana(E[0]) : "";
+    if (s !== C.inicio || mem.get("nuevas") === s || E.length === D.entrenos.length || E.every(e => mio().marcados.has(e.id))) return "";
+    return `<button data-a="irEntrenos">${BOLA}<span><b>¡Nuevas sesiones!</b><small>${pl(E.length, "entreno", "entrenos")} para esta semana</small></span></button><button data-a="cierraNuevas" aria-label="Cerrar el aviso">×</button>`;
+  },
   cinta() {
     const n = new Map(D.jugadoras.map(j => [j.id, j.nombre])), L = [...D.apuestas.filter(x => x.estado === "aceptada").slice(0, 3).map(x => `${esc(n.get(x.reta))} contra ${esc(n.get(x.retada))}: ${+x.puntos} puntos en juego`), ...D.actividades.slice(0, 8).map(a => `${esc(n.get(a.jugadora))}: ${+a.minutos} min de ${TIPOS[a.tipo].toLowerCase()}`)];
     const u = (L.length ? L : ["Granada Baloncesto", "Entrena, sube y gana"]).map(t => `<span>${t}</span>${BOLA}`).join("").repeat(L.length > 3 ? 1 : 4);
@@ -165,10 +173,10 @@ const VISTAS = {
   },
   ranking() {
     const L = tabla(), max = Math.max(1, L[0]?.n || 0), con = L.filter(x => x.n > 0), podio = con.slice(0, 3), R = PUNTOS, fijo = clase === "racha" || clase === "equipo";
-    const fila = x => { const t = clase === "equipo" ? x.n / Math.max(1, D.entrenos.length) : Math.max(0, x.n / max); return `<article class="jug ${x.p.id === yo.id ? "soy" : ""}">
+    const fila = x => { const t = clase === "equipo" ? x.n / Math.max(1, vivos().length) : Math.max(0, x.n / max); return `<article class="jug ${x.p.id === yo.id ? "soy" : ""}">
       <div class="quien"><h3><span>${x.pos}</span> ${cara(x.p)} ${esc(x.p.nombre)}${x.p.id === yo.id ? " (tú)" : ""}</h3><p><b>${x.n}</b> ${unidad(x.n)}${x.extra ? `<small>${x.extra}</small>` : ""}</p></div>
       <div class="pista" aria-hidden="true"><i style="width:calc((100% - 62px)*${t} + 20px)"></i><span style="left:calc((100% - 62px)*${t})">${BOLA}</span>${ARO}</div>
-      ${clase === "equipo" ? `<ul>${[...D.entrenos].reverse().map(e => `<li class="${x.p.marcados.has(e.id) ? "si" : ""}" aria-label="Entreno ${+e.num}, ${x.p.marcados.has(e.id) ? "hecho" : "sin hacer"}">${+e.num}</li>`).join("")}</ul>` : ""}
+      ${clase === "equipo" ? `<ul>${vivos().map(e => `<li class="${x.p.marcados.has(e.id) ? "si" : ""}" aria-label="Entreno ${+e.num}, ${x.p.marcados.has(e.id) ? "hecho" : "sin hacer"}">${+e.num}</li>`).join("")}</ul>` : ""}
       ${clave ? `<button class="liso" data-a="borraJugadora" data-id="${+x.p.id}">Quitar del equipo</button>` : ""}</article>`; };
     return `<div class="cab"><h2>Ranking</h2>${fijo ? "" : chips("periodo", { semana: "Esta semana", temporada: "Temporada" }, periodo)}</div>${chips("clase", CLASES, clase)}
       ${podio.length ? `<ol class="podio">${podio.map((x, i) => `<li class="p${i + 1}">${cara(x.p, 64)}<b>${esc(x.p.nombre)}</b>${i ? "" : BOLA}<div style="--h:${Math.max(.35, x.n / max)}"><strong>${x.pos}</strong><span>${x.n} ${unidad(x.n)}</span></div></li>`).join("")}</ol>` : vacio("Nadie ha sumado todavía", "El primer entreno que subas te pone líder.")}
@@ -207,20 +215,21 @@ const VISTAS = {
         ${clave ? `<button class="liso" data-a="borraReto" data-id="${+r.id}">Borrar reto</button>` : ""}</article>`; }).join("")}</div>` : "");
   },
   entrenos() {
-    const h = mio().marcados, n = D.entrenos.filter(e => h.has(e.id)).length;
+    // El entrenador ve además los que ha dejado preparados para otra semana.
+    const E = [...vivos(), ...(clave ? D.entrenos.filter(e => MOTOR.suSemana(e) > C.inicio) : [])], h = mio().marcados, n = E.filter(e => h.has(e.id)).length;
     // Los que llevan fecha, el más nuevo primero; los que no, en su orden.
-    const orden = [...D.entrenos].sort((a, b) => (b.fecha || "").localeCompare(a.fecha || "") || a.num - b.num), L = orden.filter(e => !filtro || !h.has(e.id)), prox = orden.find(e => !h.has(e.id))?.id;
-    return `<div class="cab"><h2>Entrenos</h2><div class="fila">${D.entrenos.length ? `<p><b>${n}</b> ${n === 1 ? "hecho" : "hechos"}, <b>${D.entrenos.length - n}</b> sin hacer. Valen x${PUNTOS.doble}.</p><button class="sec" data-a="filtro">${filtro ? "Ver todos" : "Ver solo los que me faltan"}</button>` : ""}${clave ? `<button class="pri" data-a="nuevo">Añadir entrenamiento</button>` : ""}</div></div>` +
+    const orden = [...E].sort((a, b) => (b.fecha || "").localeCompare(a.fecha || "") || a.num - b.num), L = orden.filter(e => !filtro || !h.has(e.id)), prox = orden.find(e => !h.has(e.id))?.id;
+    return `<div class="cab"><h2>Entrenos</h2><div class="fila">${E.length ? `<p><b>${n}</b> ${n === 1 ? "hecho" : "hechos"}, <b>${E.length - n}</b> sin hacer. Valen x${PUNTOS.doble}.</p><button class="sec" data-a="filtro">${filtro ? "Ver todos" : "Ver solo los que me faltan"}</button>` : ""}${clave ? `<button class="pri" data-a="nuevo">Añadir entrenamiento</button>` : ""}</div></div>` +
       (L.slice(0, topeE).map(e => { const si = h.has(e.id), subido = mio().hechos.has(e.id), Q = [...C.P.values()].filter(x => x.marcados.has(e.id)), van = Q.length ? `${pl(Q.length, "persona ya lo ha hecho", "personas ya lo han hecho")}` : "";
         return `<details class="entreno ${si ? "hecho" : ""}" data-e="${+e.id}" ${(abiertos.get(e.id) ?? e.id === prox) ? "open" : ""}>
-        <summary><span class="num">${+e.num}</span><span class="tit"><b>${esc(e.titulo)}</b><small>${e.fecha ? esc(fecha(e.fecha)) : "Entrenamiento " + +e.num}${van ? " · " + van : ""}</small></span><span class="estado">${si ? BOLA + "Hecho" : "Sin hacer"}</span></summary>
+        <summary><span class="num">${+e.num}</span><span class="tit"><b>${esc(e.titulo)}</b><small>${e.fecha ? "Semana del " + esc(dia(MOTOR.suSemana(e))) : "Entrenamiento " + +e.num}${van ? " · " + van : ""}</small></span><span class="estado">${si ? BOLA + "Hecho" : "Sin hacer"}</span></summary>
         <div class="dentro">${detalle(e.detalle)}${e.archivo ? `<button class="lamina" data-a="lamina" data-id="${+e.id}" aria-label="Ampliar la ficha"><img src="${esc(url(e.archivo))}" loading="lazy" alt="Ficha del entrenamiento ${+e.num}"></button>` : ""}
         <button class="hecho-b" data-a="hecho" data-id="${+e.id}" aria-pressed="${si}" ${subido ? "disabled" : ""}><i aria-hidden="true"></i>${si ? "¡Hecho!" : "Marcar como hecho"}</button>
         <p class="van"><span>${Q.slice(0, 8).map(x => cara(x, 34)).join("")}</span>${van ? `¡${van}!` : "Sé la primera en hacerlo."}</p>
         <div class="fila">${mio().subido(e.id, D.hoy) ? `<p class="ya">Ya lo has subido esta semana</p>` : `<button class="pri" data-a="subir" data-id="${+e.id}">${subido ? "Subirlo otra vez" : "Subirlo y sumar puntos"}</button>`}
         ${/^https?:\/\//.test(e.enlace) ? `<a class="sec" href="${esc(e.enlace)}" target="_blank" rel="noopener">Ver vídeo o PDF</a>` : ""}
         ${clave ? `<button class="liso" data-a="editar" data-id="${+e.id}">Editar</button><button class="liso" data-a="borraEntreno" data-id="${+e.id}">Borrar</button>` : ""}</div></div></details>`; }).join("") + (L.length > topeE ? `<button class="sec mas" data-a="masEntrenos">Ver ${L.length - topeE} más</button>` : "")
-        || (D.entrenos.length ? vacio("Los tienes todos hechos", "Cuando haya uno nuevo, saldrá aquí.") : vacio("Todavía no hay entrenamientos", clave ? "Añade el primero con el botón de arriba." : "Cuando el entrenador suba el primero, aparecerá aquí.")));
+        || (E.length ? vacio("Los tienes todos hechos", "Cuando haya uno nuevo, saldrá aquí.") : vacio("Todavía no hay entrenamientos", clave ? "Añade el primero con el botón de arriba." : "Cuando el entrenador suba el primero, aparecerá aquí.")));
   },
   metaEq() {
     const R = MOTOR.resumen(C, D, C.inicio), m = MOTOR.metaDe(C.inicio, PUNTOS), q = MOTOR.dif(D.hoy, mas(C.inicio, 7)), ya = R.sesiones >= m;
@@ -305,7 +314,9 @@ addEventListener("resize", mover); mover();
 
 async function recalcula() {
   const [d, c] = await Promise.all([rpc("gb_cargar", base()), clave ? rpc("gb_carga", { p_entrenador: clave }).catch(e => { if (e.cod === "codigo_entrenador") { clave = null; mem.del("clave"); } return {}; }) : {}]);
-  D = d; RPE = c || {}; C = MOTOR.calcular(D, PUNTOS);
+  D = d; RPE = c || {};
+  { const k = new Map(); [...D.entrenos].sort((a, b) => a.num - b.num).forEach(e => { const s = MOTOR.suSemana(e); k.set(s, (k.get(s) || 0) + 1); e.num = k.get(s); }); } // cada semana se numera desde el 1
+  C = MOTOR.calcular(D, PUNTOS);
 }
 async function cargar() {
   await recalcula(); fijarEnlace();
@@ -316,7 +327,14 @@ async function cargar() {
 // ---------- Subir entreno ----------
 const fSub = $("dSubir").querySelector("form"), tipoSel = () => fSub.elements.tipo.value;
 const nueva = () => ({ id: Infinity, jugadora: yo.id, entreno: +$("sEntreno").value || null, tipo: tipoSel(), minutos: Math.min(300, +$("sMin").value || 0), metidos: +$("sMet").value || 0, tirados: +$("sTir").value || 0, archivo: $("sArchivo").files[0] ? "x" : null, dia: $("sDia").value });
+// Se ofrecen los entrenos de la semana del día elegido: los de ayer pueden ser los de la semana pasada.
+function opciones(id) {
+  const s = $("sEntreno"), E = MOTOR.tanda(D.entrenos, $("sDia").value), ids = E.map(e => String(e.id)).join();
+  if (id === undefined) { if (s.dataset.ids === ids) return; const n = D.entrenos.find(e => e.id === +s.value)?.num; id = E.find(e => e.num === n)?.id; }
+  s.dataset.ids = ids; s.innerHTML = `<option value="">Lo he hecho por mi cuenta</option>` + E.map(e => `<option value="${+e.id}" ${e.id === id ? "selected" : ""}>${+e.num}. ${esc(e.titulo)}</option>`).join("");
+}
 function previa() {
+  opciones();
   $("sTiros").hidden = tipoSel() !== "tiro"; $("sMet").disabled = $("sTir").disabled = tipoSel() !== "tiro";
     $("sArchivoL").textContent = $("sEntreno").value ? "Añade tu foto o vídeo" : `Añade foto o vídeo: +${PUNTOS.prueba} puntos`;
   $("sNoMeta").hidden = !PUNTOS.noMeta.includes(tipoSel()); $("sNoMeta").textContent = `Suma ${tipoSel() === "paseo" ? "menos que un entreno" : "puntos"} y no cuenta para la meta de sesiones del equipo.`;
@@ -327,9 +345,8 @@ function previa() {
 }
 function abrirSubir(id) {
   fSub.reset(); fSub.querySelector(".error").textContent = ""; $("sFoto").hidden = $("sVideo").hidden = true; $("sArchivoL").classList.remove("cambia");
-  $("sEntreno").innerHTML = `<option value="">Lo he hecho por mi cuenta</option>` + D.entrenos.map(e => `<option value="${+e.id}" ${e.id === id ? "selected" : ""}>${+e.num}. ${esc(e.titulo)}</option>`).join("");
   $("sDia").innerHTML = ["Hoy", "Ayer", "Anteayer"].map((t, i) => `<option value="${mas(D.hoy, -i)}">${t}</option>`).join("");
-  deEntreno(); previa(); $("dSubir").showModal();
+  opciones(id ?? null); deEntreno(); previa(); $("dSubir").showModal();
 }
 // Al elegir un entreno del equipo se rellenan tipo y minutos, si se pueden deducir.
 function deEntreno() {
@@ -452,6 +469,7 @@ const ACC = {
   resumen: async () => { sResumen = MOTOR.resumen(C, D, mas(C.inicio, -7)).mvp.length ? "pasada" : "esta"; $("dResumen").showModal(); await pintaResumen(); },
   semanaResumen: async v => { sResumen = v; await pintaResumen(); },
   compartirResumen: () => compartirImagen($("zCanvas"), "semana-gb.png"),
+  cierraNuevas: () => { mem.set("nuevas", C.inicio); pintar("nuevas"); },
   irCarga: () => $("carga").scrollIntoView(),
   compartir: async () => {
     const text = textoRanking();

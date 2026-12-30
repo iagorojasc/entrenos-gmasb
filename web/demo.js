@@ -7,9 +7,11 @@ window.DEMO = (() => {
   const D = {
     hoy,
     entrenos: [
-      { id: 3, num: 3, titulo: "Movilidad de cadera", fecha: mas(hoy, -1), detalle: "2 vueltas:\n90/90, 8 por lado\nZancada con rotación, 6 por lado\nSentadilla profunda mantenida, 40 s", enlace: "", archivo: null },
-      { id: 2, num: 2, titulo: "Fuerza de tren superior", fecha: mas(hoy, -4), detalle: "3 series:\nFlexiones, 10\nRemo con goma, 12\nPlancha, 30 s", enlace: "", archivo: null },
-      { id: 1, num: 1, titulo: "Fuerza de tren inferior", fecha: mas(hoy, -7), detalle: "3 series:\nSentadilla, 10\nPuente de glúteo, 12\nGemelo a una pierna, 12 por lado", enlace: "", archivo: null }],
+      { id: 5, num: 5, titulo: "Carrera 1", fecha: hoy, detalle: "37 min\nInicio | Trote suave | 5 min | 3-4 / 10\nA | Tramos fuertes | 1-2-2-1 min | Fuerte 8 / 10", enlace: "", archivo: null },
+      { id: 4, num: 4, titulo: "Fuerza 1", fecha: hoy, detalle: "~75 min\nA | Sentadilla | 4 × 10 | RIR 1-2 | Baja en 3 segundos\nB | Hip thrust | 4 × 12 | RIR 1-2", enlace: "", archivo: null },
+      { id: 3, num: 3, titulo: "Movilidad de cadera", fecha: null, detalle: "2 vueltas:\n90/90, 8 por lado\nZancada con rotación, 6 por lado\nSentadilla profunda mantenida, 40 s", enlace: "", archivo: null },
+      { id: 2, num: 2, titulo: "Fuerza de tren superior", fecha: null, detalle: "3 series:\nFlexiones, 10\nRemo con goma, 12\nPlancha, 30 s", enlace: "", archivo: null },
+      { id: 1, num: 1, titulo: "Fuerza de tren inferior", fecha: null, detalle: "3 series:\nSentadilla, 10\nPuente de glúteo, 12\nGemelo a una pierna, 12 por lado", enlace: "", archivo: null }],
     jugadoras: ["Uno", "Dos", "Tres", "Cuatro", "Cinco"].map((n, i) => ({ id: i + 1, nombre: "Jugadora " + n, foto: null, avatar: [null, "1-3-1-4", "4-0-4-3", "0-1-2-2", "3-4-0-5"][i] })),
     retos: [{ id: 1, titulo: "100 canastas esta semana", tipo: "tiro", medida: "canastas", meta: 100, desde: mas(hoy, -((new Date(hoy + "T12:00Z").getUTCDay() + 4) % 7)), puntos: 30 }],
     reacciones: [], comentarios: [], actividades: [], hechos: [{ entreno: 3, jugadora: 2 }, { entreno: 3, jugadora: 4 }], apuestas: [{ id: 1, reta: 3, retada: 5, texto: "Quién mete más triples de 50", puntos: 20, estado: "aceptada", ganadora: null, dia: null }], foto: null
