@@ -20,6 +20,7 @@ const MENSAJES = { codigo_equipo: "Ese código de equipo no es correcto.", codig
 const cab = { apikey: CONFIG.key };
 async function pide(ruta, o) {
   let r; try { r = await fetch(CONFIG.url + ruta, o); } catch { throw Error("No hay conexión. Inténtalo otra vez."); }
+  if (r.status === 402) throw Error("La web está parada ahora mismo por un límite del servidor. Tu entrenador ya lo sabe: prueba más tarde."); // tráfico gratuito agotado
   const t = await r.text(); let d = null; try { d = t ? JSON.parse(t) : null; } catch {}
   if (!r.ok) { const e = Error(MENSAJES[d?.message] || (ruta.startsWith("/storage") ? MENSAJES.archivo : "Algo ha fallado. Inténtalo otra vez.")); e.cod = d?.message; throw e; }
   return d;
@@ -199,7 +200,7 @@ const VISTAS = {
     const J = new Map(D.jugadoras.map(j => [j.id, j])), E = new Map(D.entrenos.map(e => [e.id, e]));
     return `<div class="cab"><h2>Muro</h2><button class="pri" data-a="subir">Subir entreno</button></div>${clave ? `<p class="uso">Espacio usado: ${Math.round(suma(D.actividades, a => a.bytes) / 1048576)} MB de 1000 MB</p>` : ""}` +
       (D.actividades.length ? `<div class="rejilla">${columnas(D.actividades.slice(0, tope).map(a => { const j = J.get(a.jugadora), n = esc(j.nombre), e = E.get(a.entreno), pts = C.P.get(a.jugadora).porAct.get(a.id); return `<article class="post ${a.medio || "nada"}">
-        ${a.medio === "video" ? `<div class="marco"><video src="${esc(url(a.archivo))}#t=0.1" controls playsinline preload="metadata" aria-label="Vídeo de ${n}"></video></div>`
+        ${a.medio === "video" ? `<div class="marco"><video data-src="${esc(url(a.archivo))}#t=0.1" controls playsinline preload="metadata" aria-label="Vídeo de ${n}"></video></div>`
           : a.medio ? `<button class="marco" data-a="ver" data-id="${+a.id}" aria-label="Ampliar la foto de ${n}"><img src="${esc(url(a.archivo))}" loading="lazy" alt="${n} entrenando"></button>`
           : `<div class="marco plano"><b>${+a.minutos}</b><span>min de ${TIPOS[a.tipo].toLowerCase()}</span></div>`}
         <h3 class="autora">${cara(j, 40)}<span>${n}</span></h3><p class="datos"><b>${TIPOS[a.tipo]}</b><span>${+a.minutos} min</span>${a.tirados ? `<span>${+a.metidos} de ${+a.tirados} tiros</span>` : ""}<span>+${pts} puntos${pts && doble(a) ? " (x2)" : ""}</span></p>
@@ -274,8 +275,16 @@ function pintar(...solo) {
   $("tabs").hidden = $("main").hidden = $("salir").hidden = $("coach").hidden = $("mas").hidden = false;
   $("coach").textContent = clave ? "Salir del modo entrenador" : "Soy el entrenador";
   for (const v of solo.length ? solo : Object.keys(VISTAS)) $(v).innerHTML = VISTAS[v]();
+  if (!solo.length || solo.includes("muro")) videos();
   if (!solo.length || solo.includes("ranking")) camino();
   mover();
+}
+
+// ---------- Vídeos del muro ----------
+// Cada vídeo se empieza a cargar cuando está a punto de verse, y se conserva al repintar para no descargarlo otra vez.
+const VID = new Map(), cerca = new IntersectionObserver(l => l.forEach(x => { if (x.isIntersecting) { cerca.unobserve(x.target); x.target.src = x.target.dataset.src; } }), { rootMargin: "300px" });
+function videos() {
+  document.querySelectorAll("#muro video").forEach(v => { const s = v.dataset.src, g = VID.get(s); if (g) v.replaceWith(g); else VID.set(s, v); const x = g || v; if (!x.src) cerca.observe(x); });
 }
 
 // ---------- Camino ----------
