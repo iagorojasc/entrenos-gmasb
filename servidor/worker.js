@@ -2,7 +2,7 @@
 // Nada funciona sin el código del equipo o la clave del entrenador, que se guardan cifrados en "ajustes".
 const TIPO = { jpg: "image/jpeg", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime" }, MAX = 25 * 1048576;
 const NOMBRE = /^[0-9a-f-]{36}\.(jpg|mp4|webm|mov)$/;
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS", "Access-Control-Allow-Headers": "content-type, range", "Access-Control-Expose-Headers": "content-length, content-range", "Access-Control-Max-Age": "86400" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "content-type, range, x-equipo", "Access-Control-Expose-Headers": "content-length, content-range", "Access-Control-Max-Age": "86400" };
 // La web estuvo parada del 31 de diciembre al 2 de enero: hasta el día 5 se puede subir lo hecho desde el 31.
 const GRACIA = { desde: "2026-12-31", hasta: "2027-01-05" };
 
@@ -32,7 +32,7 @@ function api(env, ctx) {
     await corre("DELETE FROM subidas WHERE archivo = ? AND dispositivo = ?", archivo, d) || no("archivo"); return f.bytes;
   };
   return {
-    esEntrenador, q, corre,
+    esEntrenador, equipo, q, corre,
     async gb_cargar(p) {
       await equipo(p); const d = await h(p.dispositivo), T = ["ajustes", "entrenos", "jugadoras", "apuestas", "hechos", "retos", "reacciones", "comentarios", "actividades", "archivos"];
       const O = { entrenos: "num DESC", jugadoras: "clave", apuestas: "id DESC", retos: "hasta DESC, id DESC", comentarios: "id", actividades: "id DESC" };
@@ -124,6 +124,12 @@ function api(env, ctx) {
       await equipo(p); const a = await q("DELETE FROM actividades WHERE id = ? AND (dispositivo = ? OR ?) RETURNING archivo", num(p.id), await h(p.dispositivo), +await esEntrenador(p.entrenador)).first() || no("permiso");
       return tirar(a.archivo);
     },
+    // Vuelve a poner la foto o el vídeo de un entreno cuyo archivo no llegó a traerse de Supabase.
+    async gb_reponer(p) {
+      await equipo(p); const d = await disp(p), i = num(p.id), ar = txt(p.archivo);
+      await q("SELECT 1 FROM actividades WHERE id = ? AND archivo IS NOT NULL AND archivo NOT IN (SELECT nombre FROM archivos) AND (dispositivo = ? OR ?)", i, d, +await esEntrenador(p.entrenador)).first() || no("permiso");
+      const b = await usar(ar, d); await corre("UPDATE actividades SET archivo = ?, medio = ?, bytes = ? WHERE id = ?", ar, ar.endsWith(".jpg") ? "foto" : "video", b, i);
+    },
     gb_soy_entrenador: p => esEntrenador(p.entrenador),
     async gb_carga(p) { await entrenador(p); return Object.fromEntries((await q("SELECT id, esfuerzo FROM actividades WHERE esfuerzo IS NOT NULL").all()).results.map(a => [a.id, a.esfuerzo])); },
     // archivo: null = dejar la imagen que hay, "" = quitarla
@@ -186,9 +192,12 @@ export default {
           if (!await F.q("SELECT 1 FROM subidas WHERE archivo = ? AND creada > ?", que, Date.now() - 36e5).first()) no("archivo");
           await guardar(env, F, que, pet); return json(null);
         }
-        // Traer un archivo de Supabase: solo el entrenador y solo si algún registro lo espera.
+        // Traer un archivo de Supabase, solo si algún registro lo espera: el entrenador, o un móvil del equipo que
+        // aún lo tenga guardado, si falta y pesa lo mismo que el original.
         if (pet.method === "PUT") {
-          await F.esEntrenador(pet.headers.get("x-entrenador")) || no("codigo_entrenador");
+          const eq = pet.headers.get("x-equipo");
+          if (eq) { await F.equipo({ codigo: eq }); await F.q("SELECT 1 FROM actividades WHERE archivo = ?1 AND bytes = ?2 AND ?1 NOT IN (SELECT nombre FROM archivos)", que, +pet.headers.get("content-length")).first() || no("archivo"); }
+          else await F.esEntrenador(pet.headers.get("x-entrenador")) || no("codigo_entrenador");
           await F.q("SELECT 1 FROM (SELECT archivo FROM actividades UNION ALL SELECT archivo FROM entrenos UNION ALL SELECT foto FROM jugadoras UNION ALL SELECT foto FROM ajustes) WHERE archivo = ?", que).first() || no("archivo");
           await guardar(env, F, que, pet); return json(null);
         }

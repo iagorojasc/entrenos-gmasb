@@ -197,7 +197,7 @@ const VISTAS = {
     const J = new Map(D.jugadoras.map(j => [j.id, j])), E = new Map(D.entrenos.map(e => [e.id, e]));
     return `<div class="cab"><h2>Muro</h2><button class="pri" data-a="subir">Subir entreno</button></div>${clave ? `<p class="uso">Espacio usado: ${Math.round(suma(D.actividades, a => a.bytes) / 1048576)} MB de 1000 MB</p>` : ""}` +
       (D.actividades.length ? `<div class="rejilla">${columnas(D.actividades.slice(0, tope).map(a => { const j = J.get(a.jugadora), n = esc(j.nombre), e = E.get(a.entreno), pts = C.P.get(a.jugadora).porAct.get(a.id); return `<article class="post ${a.medio && !a.falta ? a.medio : "nada"}">
-        ${a.falta ? `<div class="marco plano"><b>${+a.minutos}</b><span>min de ${TIPOS[a.tipo].toLowerCase()}. ${a.medio === "video" ? "El vídeo" : "La foto"} vuelve a finales de enero</span></div>`
+        ${a.falta ? `<div class="marco plano"><b>${+a.minutos}</b><span>min de ${TIPOS[a.tipo].toLowerCase()}. ${a.medio === "video" ? "El vídeo" : "La foto"} vuelve a finales de enero</span>${a.mia || clave ? `<button class="sec" data-a="reponer" data-id="${+a.id}">Ponerl${a.medio === "video" ? "o" : "a"} ya</button>` : ""}</div>`
           : a.medio === "video" ? `<div class="marco"><video data-src="${esc(url(a.archivo))}#t=0.1" controls playsinline preload="metadata" aria-label="Vídeo de ${n}"></video></div>`
           : a.medio ? `<button class="marco" data-a="ver" data-id="${+a.id}" aria-label="Ampliar la foto de ${n}"><img src="${esc(url(a.archivo))}" loading="lazy" alt="${n} entrenando"></button>`
           : `<div class="marco plano"><b>${+a.minutos}</b><span>min de ${TIPOS[a.tipo].toLowerCase()}</span></div>`}
@@ -337,7 +337,19 @@ async function recalcula() {
 async function cargar() {
   await recalcula(); fijarEnlace();
   if (yo) yo = D.jugadoras.find(j => j.id === yo.id) || null;
-  yo ? pintar() : puerta();
+  yo ? pintar() : puerta(); rescata();
+}
+
+// Las fotos que no se pudieron traer de Supabase pueden seguir guardadas en los móviles que ya las vieron.
+// Una vez al día se buscan ahí y, si aparecen, se mandan al servidor nuevo.
+async function rescata() {
+  const L = D.actividades.filter(a => a.falta); if (demo || !L.length || mem.get("rescate") === D.hoy) return;
+  mem.set("rescate", D.hoy); let n = 0;
+  for (const a of L) try {
+    const r = await fetch("https://gmlhsnjzhexoerptfefd.supabase.co/storage/v1/object/public/gmasb/" + a.archivo, { cache: "force-cache" }), b = r.ok && await r.blob();
+    if (b && b.size === a.bytes) { await pide("/archivo/" + a.archivo, { method: "PUT", headers: { "Content-Type": b.type, "x-equipo": codigo }, body: b }); n++; }
+  } catch {}
+  if (n && !document.querySelector("dialog[open]")) await cargar();
 }
 
 // ---------- Subir entreno ----------
@@ -503,6 +515,15 @@ const ACC = {
   borraComentario: async id => { if (!confirm("¿Borrar este comentario?")) return; await rpc("gb_borrar_comentario", { ...base(), p_entrenador: clave, p_id: id }); await recalcula(); pintaComentarios(); },
   ver: id => { const a = D.actividades.find(x => x.id === id), n = C.P.get(a.jugadora).nombre; $("vImg").src = url(a.archivo); $("vImg").alt = n + " entrenando"; $("vTexto").textContent = n + (a.texto ? ": " + a.texto : ""); $("dVer").showModal(); },
   reto: () => { const d = $("dReto"); d.querySelector("form").reset(); d.querySelector(".error").textContent = ""; $("rDesde").value = C.inicio; $("rHasta").value = mas(C.inicio, 6); d.showModal(); },
+  reponer: (id, b) => {
+    const i = document.createElement("input"); i.type = "file"; i.accept = "image/*,video/*"; i.hidden = true; document.body.append(i);
+    i.onchange = async () => {
+      const f = i.files[0]; i.remove(); if (!f) return; const t = b.textContent; b.disabled = true; b.textContent = "Subiendo…";
+      try { const a = await subir(tipoVideo(f) ? await reducirVideo(f, p => b.textContent = `Preparando, ${p} %`) : await reducirFoto(f)); await rpc("gb_reponer", { ...base(), p_entrenador: clave, p_id: id, p_archivo: a }); await cargar(); }
+      catch (x) { b.disabled = false; b.textContent = t; alert(x.message); }
+    };
+    i.click();
+  },
   borraActividad: id => confirm("¿Borrar este entreno? No se puede deshacer.") && rpc("gb_borrar_actividad", { ...base(), p_entrenador: clave, p_id: id }).then(cargar),
   borraEntreno: borrar("entreno", "¿Borrar este entrenamiento? Lo que han subido las jugadoras se queda en el muro."),
   borraJugadora: borrar("jugadora", "¿Quitar a esta jugadora y todo lo que ha subido?"), borraReto: borrar("reto", "¿Borrar este reto y sus puntos?")
