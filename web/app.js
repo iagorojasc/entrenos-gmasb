@@ -16,28 +16,25 @@ let codigo = demo ? "demo" : mem.get("codigo"), yo = null, clave = mem.get("clav
 let D = { entrenos: [], jugadoras: [], actividades: [], retos: [], reacciones: [], hechos: [], apuestas: [], comentarios: [] }, C = null, RPE = {};
 
 // ---------- Servidor ----------
-const MENSAJES = { codigo_equipo: "Ese código de equipo no es correcto.", codigo_entrenador: "La clave del entrenador no es correcta.", nombre: "Escribe tu nombre y apellido.", archivo: "No se ha podido subir la foto o el vídeo. Prueba con otro.", heic: "Esta foto está en formato HEIC y el navegador no la puede abrir. Hazle una captura de pantalla y sube la captura.", lectura: "El móvil no deja leer ese archivo. Si está en la nube (Google Fotos), descárgalo antes. Si acabas de hacer la foto, elígela desde la galería.", enlace: "El enlace tiene que empezar por https://", titulo: "Falta el título.", prueba: "Para que cuente un entreno del equipo hace falta una foto o un vídeo.", dia: "Solo puedes subir entrenos de hoy, ayer o anteayer.", apuesta: "Escribe la apuesta y pon entre 1 y 50 puntos.", esfuerzo: "Marca cuánto te ha costado, del 1 al 10.", reto: "Ese reto ya ha cambiado. Recarga la página.", repetido: "Ese entreno ya lo has subido esta semana. Cada uno se puede subir una vez por semana.", comentario: "Escribe un comentario de hasta 500 letras.", borrado: "Ese entreno ya no está en el muro.", permiso: "Solo puedes borrar lo que has subido tú desde este móvil." };
-const cab = { apikey: CONFIG.key };
+const MENSAJES = { codigo_equipo: "Ese código de equipo no es correcto.", codigo_entrenador: "La clave del entrenador no es correcta.", nombre: "Escribe tu nombre y apellido.", archivo: "No se ha podido subir la foto o el vídeo. Prueba con otro.", heic: "Esta foto está en formato HEIC y el navegador no la puede abrir. Hazle una captura de pantalla y sube la captura.", lectura: "El móvil no deja leer ese archivo. Si está en la nube (Google Fotos), descárgalo antes. Si acabas de hacer la foto, elígela desde la galería.", enlace: "El enlace tiene que empezar por https://", titulo: "Falta el título.", prueba: "Para que cuente un entreno del equipo hace falta una foto o un vídeo.", dia: "Ese día ya no se puede subir. Recarga la página y elige uno de la lista.", apuesta: "Escribe la apuesta y pon entre 1 y 50 puntos.", esfuerzo: "Marca cuánto te ha costado, del 1 al 10.", reto: "Ese reto ya ha cambiado. Recarga la página.", repetido: "Ese entreno ya lo has subido esta semana. Cada uno se puede subir una vez por semana.", comentario: "Escribe un comentario de hasta 500 letras.", borrado: "Ese entreno ya no está en el muro.", permiso: "Solo puedes borrar lo que has subido tú desde este móvil." };
 async function pide(ruta, o) {
   let r; try { r = await fetch(CONFIG.url + ruta, o); } catch { throw Error("No hay conexión. Inténtalo otra vez."); }
-  if (r.status === 402) throw Error("La web está parada ahora mismo por un límite del servidor. Tu entrenador ya lo sabe: prueba más tarde."); // tráfico gratuito agotado
+  if (r.status === 429) throw Error("La web está parada ahora mismo por un límite del servidor. Tu entrenador ya lo sabe: prueba más tarde.");
   const t = await r.text(); let d = null; try { d = t ? JSON.parse(t) : null; } catch {}
-  if (!r.ok) { const e = Error(MENSAJES[d?.message] || (ruta.startsWith("/storage") ? MENSAJES.archivo : "Algo ha fallado. Inténtalo otra vez.")); e.cod = d?.message; throw e; }
+  if (!r.ok) { const e = Error(MENSAJES[d?.message] || (ruta.startsWith("/archivo") ? MENSAJES.archivo : "Algo ha fallado. Inténtalo otra vez.")); e.cod = d?.message; throw e; }
   return d;
 }
-const rpc = (fn, p) => demo ? DEMO(fn, p) : pide("/rest/v1/rpc/" + fn, { method: "POST", headers: { ...cab, "Content-Type": "application/json" }, body: JSON.stringify(p) });
+const rpc = (fn, p) => demo ? DEMO(fn, p) : pide("/rpc/" + fn, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
 const base = () => ({ p_codigo: codigo, p_dispositivo: mem.get("disp") });
-const url = a => demo ? DEMO.url(a) : `${CONFIG.url}/storage/v1/object/public/gmasb/${encodeURIComponent(a)}`;
+const url = a => demo ? DEMO.url(a) : `${CONFIG.url}/archivo/${encodeURIComponent(a)}`;
 async function subir(blob) {
   const ext = { "image/jpeg": "jpg", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" }[blob.type];
   if (!ext) throw Error(MENSAJES.archivo);
   const a = await rpc("gb_subida", { ...base(), p_ext: ext });
   if (demo) DEMO.subir(a, blob);
-  else await pide("/storage/v1/object/gmasb/" + a, { method: "POST", headers: { ...cab, "Content-Type": blob.type, "cache-control": "max-age=31536000" }, body: blob });
+  else await pide("/archivo/" + a, { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
   return a;
 }
-// Si falla el borrado del archivo, el registro ya no existe y nadie lo ve en la web.
-const limpiar = async l => { if (l?.length && !demo) await pide("/storage/v1/object/gmasb", { method: "DELETE", headers: { ...cab, "Content-Type": "application/json" }, body: JSON.stringify({ prefixes: l }) }).catch(() => {}); };
 
 // ---------- Fotos y vídeos: se reducen en el móvil antes de subir ----------
 // Se copia nada más elegirla: en Android, el permiso para leer el archivo puede caducar antes de subirlo.
@@ -199,8 +196,9 @@ const VISTAS = {
   muro() {
     const J = new Map(D.jugadoras.map(j => [j.id, j])), E = new Map(D.entrenos.map(e => [e.id, e]));
     return `<div class="cab"><h2>Muro</h2><button class="pri" data-a="subir">Subir entreno</button></div>${clave ? `<p class="uso">Espacio usado: ${Math.round(suma(D.actividades, a => a.bytes) / 1048576)} MB de 1000 MB</p>` : ""}` +
-      (D.actividades.length ? `<div class="rejilla">${columnas(D.actividades.slice(0, tope).map(a => { const j = J.get(a.jugadora), n = esc(j.nombre), e = E.get(a.entreno), pts = C.P.get(a.jugadora).porAct.get(a.id); return `<article class="post ${a.medio || "nada"}">
-        ${a.medio === "video" ? `<div class="marco"><video data-src="${esc(url(a.archivo))}#t=0.1" controls playsinline preload="metadata" aria-label="Vídeo de ${n}"></video></div>`
+      (D.actividades.length ? `<div class="rejilla">${columnas(D.actividades.slice(0, tope).map(a => { const j = J.get(a.jugadora), n = esc(j.nombre), e = E.get(a.entreno), pts = C.P.get(a.jugadora).porAct.get(a.id); return `<article class="post ${a.medio && !a.falta ? a.medio : "nada"}">
+        ${a.falta ? `<div class="marco plano"><b>${+a.minutos}</b><span>min de ${TIPOS[a.tipo].toLowerCase()}. ${a.medio === "video" ? "El vídeo" : "La foto"} vuelve a finales de enero</span></div>`
+          : a.medio === "video" ? `<div class="marco"><video data-src="${esc(url(a.archivo))}#t=0.1" controls playsinline preload="metadata" aria-label="Vídeo de ${n}"></video></div>`
           : a.medio ? `<button class="marco" data-a="ver" data-id="${+a.id}" aria-label="Ampliar la foto de ${n}"><img src="${esc(url(a.archivo))}" loading="lazy" alt="${n} entrenando"></button>`
           : `<div class="marco plano"><b>${+a.minutos}</b><span>min de ${TIPOS[a.tipo].toLowerCase()}</span></div>`}
         <h3 class="autora">${cara(j, 40)}<span>${n}</span></h3><p class="datos"><b>${TIPOS[a.tipo]}</b><span>${+a.minutos} min</span>${a.tirados ? `<span>${+a.metidos} de ${+a.tirados} tiros</span>` : ""}<span>+${pts} puntos${pts && doble(a) ? " (x2)" : ""}</span></p>
@@ -314,7 +312,7 @@ $("pAzar").onclick = () => { pFich = null; $("pFoto").value = ""; pAv = CARA.aza
 $("pFoto").onchange = () => { if ($("pFoto").files[0]) { pFich = $("pFoto").files[0]; pintaPerfil(); } };
 enviar($("dPerfil").querySelector("form"), async () => {
   const a = pFich ? await subir(await reducirFoto(pFich, 512, true)) : null;
-  await limpiar(await rpc("gb_perfil", { ...base(), p_jugadora: yo.id, p_avatar: a ? null : pAv, p_archivo: a })); await cargar();
+  await rpc("gb_perfil", { ...base(), p_jugadora: yo.id, p_avatar: a ? null : pAv, p_archivo: a }); await cargar();
 });
 
 // El balón rueda y la palabra se desplaza en sentido contrario al hacer scroll.
@@ -363,7 +361,7 @@ function previa() {
 }
 function abrirSubir(id) {
   fSub.reset(); fSub.querySelector(".error").textContent = ""; $("sFoto").hidden = $("sVideo").hidden = true; $("sArchivoL").classList.remove("cambia");
-  $("sDia").innerHTML = ["Hoy", "Ayer", "Anteayer"].map((t, i) => `<option value="${mas(D.hoy, -i)}">${t}</option>`).join("");
+  { const dias = ["Hoy", "Ayer", "Anteayer"]; $("sDia").innerHTML = ""; for (let i = 0, d; (d = mas(D.hoy, -i)) >= (D.desde || mas(D.hoy, -2)); i++) $("sDia").add(new Option(dias[i] || corta(d), d)); } // el servidor dice hasta qué día se puede subir
   opciones(id ?? null); deEntreno(); previa(); $("dSubir").showModal();
 }
 // Al elegir un entreno del equipo se rellenan tipo y minutos, si se pueden deducir.
@@ -415,7 +413,7 @@ function abrirEntreno(e) {
 }
 enviar($("dEntreno").querySelector("form"), async () => {
   const f = $("eImagen").files[0], a = f ? await subir(await reducirFoto(f)) : $("eQuitar").checked ? "" : null;
-  await limpiar(await rpc("gb_guardar_entreno", { p_entrenador: clave, p_dispositivo: mem.get("disp"), p_id: editando?.id ?? null, p_titulo: $("eTitulo").value, p_fecha: $("eFecha").value || null, p_detalle: $("eDetalle").value.trim(), p_enlace: $("eEnlace").value.trim(), p_archivo: a }));
+  await rpc("gb_guardar_entreno", { p_entrenador: clave, p_dispositivo: mem.get("disp"), p_id: editando?.id ?? null, p_titulo: $("eTitulo").value, p_fecha: $("eFecha").value || null, p_detalle: $("eDetalle").value.trim(), p_enlace: $("eEnlace").value.trim(), p_archivo: a });
   await cargar();
 });
 enviar($("dApuesta").querySelector("form"), async () => {
@@ -467,7 +465,7 @@ async function compartirImagen(cv, nombre) {
   else { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 }
 
-const borrar = (que, t) => id => confirm(t + " No se puede deshacer.") && rpc("gb_borrar", { p_entrenador: clave, p_que: que, p_id: id }).then(limpiar).then(cargar);
+const borrar = (que, t) => id => confirm(t + " No se puede deshacer.") && rpc("gb_borrar", { p_entrenador: clave, p_que: que, p_id: id }).then(cargar);
 function textoRanking() {
   const L = tabla().filter(x => x.n > 0).slice(0, 5), t = clase === "racha" || clase === "equipo" ? CLASES[clase] : `${CLASES[clase]}, ${periodo === "semana" ? "esta semana" : "temporada"}`;
   return `Ranking G+B (${t})\n` + L.map(x => `${x.pos}. ${x.p.nombre}: ${x.n} ${unidad(x.n)}`).join("\n") + `\n\n¿Quién la alcanza? ${location.href}`;
@@ -505,7 +503,7 @@ const ACC = {
   borraComentario: async id => { if (!confirm("¿Borrar este comentario?")) return; await rpc("gb_borrar_comentario", { ...base(), p_entrenador: clave, p_id: id }); await recalcula(); pintaComentarios(); },
   ver: id => { const a = D.actividades.find(x => x.id === id), n = C.P.get(a.jugadora).nombre; $("vImg").src = url(a.archivo); $("vImg").alt = n + " entrenando"; $("vTexto").textContent = n + (a.texto ? ": " + a.texto : ""); $("dVer").showModal(); },
   reto: () => { const d = $("dReto"); d.querySelector("form").reset(); d.querySelector(".error").textContent = ""; $("rDesde").value = C.inicio; $("rHasta").value = mas(C.inicio, 6); d.showModal(); },
-  borraActividad: id => confirm("¿Borrar este entreno? No se puede deshacer.") && rpc("gb_borrar_actividad", { ...base(), p_entrenador: clave, p_id: id }).then(limpiar).then(cargar),
+  borraActividad: id => confirm("¿Borrar este entreno? No se puede deshacer.") && rpc("gb_borrar_actividad", { ...base(), p_entrenador: clave, p_id: id }).then(cargar),
   borraEntreno: borrar("entreno", "¿Borrar este entrenamiento? Lo que han subido las jugadoras se queda en el muro."),
   borraJugadora: borrar("jugadora", "¿Quitar a esta jugadora y todo lo que ha subido?"), borraReto: borrar("reto", "¿Borrar este reto y sus puntos?")
 };
@@ -514,7 +512,7 @@ document.addEventListener("click", async e => {
   const id = b.dataset.id; try { await ACC[b.dataset.a](/^\d+$/.test(id) ? +id : id, b); } catch (x) { alert(x.message); }
 });
 $("duelo").addEventListener("change", e => { if (e.target.id === "rival") { rival = +e.target.value; pintar("duelo"); $("rival").focus(); } });
-$("equipo").addEventListener("change", async e => { const f = e.target.files?.[0]; if (!f) return; try { const a = await subir(await reducirFoto(f, 1500)); await limpiar(await rpc("gb_foto_equipo", { p_entrenador: clave, p_dispositivo: mem.get("disp"), p_archivo: a })); await cargar(); } catch (x) { alert(x.message); } });
+$("equipo").addEventListener("change", async e => { const f = e.target.files?.[0]; if (!f) return; try { const a = await subir(await reducirFoto(f, 1500)); await rpc("gb_foto_equipo", { p_entrenador: clave, p_dispositivo: mem.get("disp"), p_archivo: a }); await cargar(); } catch (x) { alert(x.message); } });
 $("entrenos").addEventListener("toggle", e => abiertos.set(+e.target.dataset.e, e.target.open), true);
 $("dCanasta").addEventListener("close", () => { periodo = "semana"; clase = "puntos"; pintar("ranking"); $("ranking").scrollIntoView(); });
 document.querySelectorAll("[data-cerrar]").forEach(b => b.onclick = () => b.closest("dialog").close());

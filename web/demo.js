@@ -1,4 +1,4 @@
-// Imita en memoria las funciones de Supabase, con datos inventados.
+// Imita en memoria las funciones del servidor, con datos inventados.
 window.DEMO = (() => {
   const mas = (d, n) => new Date(Date.parse(d + "T12:00Z") + n * 864e5).toISOString().slice(0, 10);
   const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" }), archivos = new Map();
